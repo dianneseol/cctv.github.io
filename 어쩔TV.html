@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCTV 사각지대 분석기</title>
+<meta name="claude:search" content="3D 방 안에 터렛·돔·불릿·바리포컬·파노라마·어안·PTZ 같은 실제 CCTV 종류를 놓고 시야를 색 빛으로 비춰, 겹치는 곳은 하얗게, 사각지대는 빨갛게 보여 주는 보안 카메라 배치 플래너입니다. 대수나 비용 기준으로 최적 배치를 찾고, 도는 PTZ의 초당 사각지대를 그래프로 보여 줍니다. 자세와 키를 정한 사람을 세워 어느 카메라에 얼마나 보이는지, 무엇에 가리는지를 각 카메라 화면에서 윤곽선으로 확인합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080b;--panel:#14171e;--panel2:#1b1f28;--line:#2a303c;--ink:#ece9e2;--mute:#a6acb7;--acc:#9ff0c9;--accInk:#062015;--red:#ff6b6b;--zone:#c9a7ff}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{position:fixed;inset:0;touch-action:none;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{pointer-events:none}
+.float{position:absolute;background:rgba(20,23,30,.96);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.45)}
+.toolbar{left:12px;top:12px;display:flex;align-items:center;gap:2px;padding:4px;border-radius:12px;z-index:3;flex-wrap:wrap;max-width:calc(100% - 520px)}
+.tb{height:40px;border:0;border-radius:8px;background:transparent;color:var(--mute);cursor:pointer;padding:0 11px;font-size:14px;white-space:nowrap}
+.tb:hover{color:var(--ink);background:#232835}
+.tb[aria-pressed=true]{background:var(--acc);color:var(--accInk);font-weight:600}
+.sep{width:1px;height:24px;background:var(--line);margin:0 3px}
+.chip{position:absolute;font-size:13px;color:#d3d7de;background:rgba(10,12,16,.82);border:1px solid rgba(255,255,255,.08);padding:6px 10px;border-radius:8px;pointer-events:none;z-index:2}
+.stat{left:12px;bottom:12px;font-variant-numeric:tabular-nums;font-size:14px;max-width:calc(100% - 384px)}
+.stat b{color:var(--acc)}.stat em{font-style:normal;color:var(--red)}
+.toast{left:50%;top:66px;transform:translateX(-50%);display:none;z-index:9;font-size:14px;padding:8px 14px;max-width:calc(100% - 24px)}
+.glerr{left:50%;top:40%;transform:translate(-50%,-50%);font-size:15px;padding:14px 18px;max-width:340px}
+.tl{left:12px;right:360px;bottom:52px;z-index:3;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.tl .tb{height:38px;min-width:44px;background:#232835;color:var(--ink)}
+.tl output{font-variant-numeric:tabular-nums;font-size:14px;min-width:64px}
+.tl .cw{position:relative;height:70px;cursor:pointer;touch-action:none}
+.tl canvas{position:absolute;inset:0;width:100%;height:100%}
+.help{position:absolute;right:360px;top:12px;z-index:3;height:40px;border-radius:20px;border:1px solid var(--line);background:rgba(20,23,30,.96);color:var(--ink);padding:0 14px;font-size:14px;cursor:pointer;box-shadow:0 12px 36px rgba(0,0,0,.45)}
+.help b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--accInk);font-size:13px;margin-right:6px}
+.help:hover{border-color:#414a5c}
+@media(max-width:760px){
+.toolbar{left:8px;top:8px;right:56px;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px}
+.toolbar::-webkit-scrollbar{display:none}
+.toolbar .tb{flex:none;padding:0 9px;font-size:13px;height:36px}
+.help{right:8px;top:8px;width:42px;height:42px;padding:0}.help span{display:none}.help b{margin:0}
+.stat{display:block;left:8px;right:8px;top:auto;bottom:calc(var(--ph,46vh) + 8px);max-width:none;font-size:12.5px;padding:5px 9px}
+.tl{left:8px;right:8px;top:auto;bottom:calc(var(--ph,46vh) + 42px);padding:6px 8px;gap:6px}
+.tl .cw{height:48px}.tl .tb{height:34px;min-width:38px}
+}
+</style>
+<div class="stage" id="stage">
+  <canvas id="gl" aria-label="CCTV 시야 3D 화면"></canvas>
+  <canvas id="ov" aria-hidden="true"></canvas>
+  <div class="toolbar float" id="toolbar">
+    <button class="tb" type="button" data-tool="select" aria-pressed="true">선택·이동</button>
+    <button class="tb" type="button" data-tool="cam" id="addCamBtn">+ 카메라</button>
+    <button class="tb" type="button" data-tool="obs">+ 장애물</button>
+    <button class="tb" type="button" data-tool="person">+ 사람</button>
+    <button class="tb" type="button" data-tool="zone">+ 중요 구역</button>
+    <span class="sep"></span>
+    <button class="tb" type="button" id="vFit">전체 보기</button>
+    <button class="tb" type="button" id="vTop">위에서 보기</button>
+    <span class="sep"></span>
+    <button class="tb" type="button" id="camBtn">카메라 화면</button>
+  </div>
+  <div class="chip stat" id="stat"></div>
+  <div class="tl float" id="tl" hidden>
+    <button class="tb" type="button" id="play" aria-label="재생">▶</button>
+    <output id="tlTime">0.0초</output>
+    <div class="cw" id="cw" aria-label="초당 사각지대 그래프. 눌러서 그 순간으로 이동"><canvas id="chart"></canvas></div>
+    <button class="tb" type="button" id="tlSpd" aria-label="재생 속도">×1</button>
+  </div>
+  <button class="help" type="button" id="helpBtn" aria-label="용어 설명"><b>?</b><span>용어 설명</span></button>
+  <div class="chip toast" id="toast"></div>
+  <div class="chip glerr" id="glerr" hidden>3D 화면을 그릴 수 없음. 최신 Chrome, Edge, Safari, Firefox에서 열 것.</div>
+</div>
+
+<style>
+.panel{z-index:5;right:12px;top:12px;bottom:12px;width:336px;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:var(--panel)}
+.phead{display:none}
+.tabs{display:flex;gap:2px;padding:4px 6px 0;border-bottom:1px solid var(--line)}
+.tab{flex:1;min-height:44px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mute);font-size:14px;cursor:pointer;padding:0 2px;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.pbody{overflow-y:auto;padding:16px;flex:1;min-height:0;overscroll-behavior:contain}
+.pane{display:none;flex-direction:column;gap:22px}
+.pane.on{display:flex}
+h2{font-size:15px;font-weight:600;margin:0 0 8px}
+h3{font-size:14px;font-weight:600;margin:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;margin-top:8px}
+.row label{font-size:14px;color:var(--mute)}
+.row output{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input[type=range]{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#343b4a}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);margin-top:-7px;border:0}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#343b4a}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:0}
+select{width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);font-size:16px;padding:0 10px;margin-top:6px}
+input[type=color]{width:44px;height:40px;border:1px solid var(--line);background:none;border-radius:8px;padding:2px;cursor:pointer;flex:none}
+input[type=number]{width:72px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:16px;padding:0 8px}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-top:6px;flex-wrap:wrap}
+.seg button{flex:1;min-height:38px;border:0;border-radius:7px;background:transparent;color:var(--mute);font-size:14px;cursor:pointer;padding:0 6px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk);font-weight:600}
+.lab{font-size:14px;color:var(--mute);margin-top:10px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;color:var(--mute);cursor:pointer;min-height:32px}
+.sw input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:12px;background:#343b4a;position:relative;cursor:pointer;margin:0;flex:none;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#e8e6df;transition:transform .15s}
+.sw input:checked{background:var(--acc)}
+.sw input:checked::after{transform:translateX(18px);background:var(--accInk)}
+.acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.btn{flex:1;min-height:44px;border-radius:9px;border:1px solid var(--line);background:#232835;font-size:14px;cursor:pointer;padding:0 12px;white-space:nowrap}
+.btn:hover{border-color:#414a5c}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.main{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+.btn.danger{color:#ffb4a6}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.note a{color:var(--acc)}
+.prog{height:6px;border-radius:3px;background:#2b313d;overflow:hidden;margin-top:10px}
+.prog b{display:block;height:100%;width:0;background:var(--acc)}
+.out{font-size:14px;margin-top:10px;font-variant-numeric:tabular-nums}
+.out b{color:var(--acc)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.big .w2{grid-column:span 2}.big .w2 b{font-size:18px}.big b small{font-size:12px;color:var(--zone);font-weight:600;margin-right:4px}
+.big div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px}
+.big b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.big span{font-size:12.5px;color:var(--mute)}
+.blind{display:grid;gap:4px}
+.brow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:40px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+.brow:hover{border-color:#414a5c}
+.brow i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--red);color:#2a0606;display:grid;place-items:center;font-size:12px;font-weight:700}
+.preset{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;min-height:44px;width:100%}
+.preset b{display:block;font-size:14px;font-weight:600}
+.preset span{display:block;font-size:13px;color:var(--mute)}
+.presets{display:grid;gap:6px}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.card{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .spec{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.card .spec b{color:var(--ink);font-weight:600}
+.card .foot{display:flex;gap:8px;align-items:center;margin-top:4px}
+.card .foot label{font-size:13px;color:var(--mute)}
+.card .foot .btn{flex:0 0 auto;min-height:36px;margin-left:auto}
+.cards{display:grid;gap:8px}
+.colrow{display:flex;gap:6px;align-items:center;margin-top:6px}
+.colrow .btn{min-height:40px}
+.camv{position:fixed;left:12px;top:12px;right:360px;bottom:12px;z-index:7;background:#050608;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.cvh{display:flex;align-items:center;gap:4px;padding:6px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.cvh b{font-size:15px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 140px}
+.cvh .tb{height:38px;padding:0 10px;font-size:13.5px}
+.cvb{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+.cvs{position:relative;cursor:grab;touch-action:none;background:#000}
+.cvs canvas{display:block;width:100%;height:100%}
+.osd{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:13px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 2px #000}
+.osd span{position:absolute;padding:6px 9px;white-space:nowrap}
+.osd span:nth-child(1){left:0;top:0}.osd span:nth-child(2){right:0;top:0}.osd span:nth-child(3){left:0;bottom:0}.osd span:nth-child(4){right:0;bottom:0}
+.osd .rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d4d;margin-right:6px;vertical-align:1px}
+.thirds{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#fff1,#fff1) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff1,#fff1) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff1,#fff1) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff1,#fff1) 0 66.6%/100% 1px no-repeat}
+.cvf{border-top:1px solid var(--line);background:var(--panel);padding:8px 12px;font-size:13.5px;color:var(--mute);display:grid;gap:5px;font-variant-numeric:tabular-nums}
+.cvf em{font-style:normal;color:var(--red)}
+.blk{display:flex;gap:4px;flex-wrap:wrap}
+.blk button{min-height:34px;border-radius:7px;border:1px solid #5a3a3a;background:#2a1c1f;color:#ffc9c9;font-size:13px;padding:0 9px;cursor:pointer;text-align:left}
+.blk button[aria-pressed=true]{background:#ffc714;border-color:#ffc714;color:#231a00;font-weight:600}
+.blk button.ed{border-color:var(--acc);background:none;color:var(--acc)}
+.ppl{max-height:118px;overflow-y:auto}.ppl button{border-color:#2f5560;background:#14252b;color:#bfeaf2}.ppl button.no{border-color:#7a2f58;background:#2b1522;color:#ffb3da}.ppl button.oof{border-color:var(--line);background:var(--panel2);color:var(--mute)}
+.cvo{display:flex;flex-wrap:wrap;gap:2px 16px;padding:4px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:14px}
+.cvo label{display:flex;align-items:center;gap:7px;min-height:34px;cursor:pointer}
+.lw{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}.lw label{flex:none}.lw input{flex:0 1 150px}.lw output{font-variant-numeric:tabular-nums;color:var(--ink)}
+.cvlw{padding:0 12px 4px;background:var(--panel)}
+.cvo label:has(:disabled){opacity:.45;cursor:default}
+.cvo input{width:19px;height:19px;margin:0;accent-color:var(--acc);cursor:pointer}
+.cvt{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.cvt span{position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:600;line-height:1.3;padding:2px 8px;border-radius:5px;white-space:nowrap;background:#19e0f5;color:#04222a}
+.cvt .hid{background:#ff2b9e;color:#fff}.cvt .pick{background:#ffc714;color:#231a00;font-size:15px}
+#poseSeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#poseSeg button{font-size:13px;padding:0 2px}
+.tin{width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;margin-top:6px}
+.tin::placeholder{color:#7d8492}
+.slist{display:grid;gap:4px;margin-top:6px}
+.slist button{display:grid;grid-template-columns:14px minmax(0,1fr);gap:2px 8px;align-items:center;min-height:44px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);text-align:left;cursor:pointer;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.slist button:hover{border-color:#414a5c}.slist b{color:var(--ink);font-size:14px;font-weight:600}.slist .dot{margin:0}.slist span:last-child{grid-column:2}
+.slist .off b{color:var(--mute)}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(3,4,6,.66);display:grid;place-items:center;padding:16px}
+.mbox{width:min(640px,100%);max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px 18px}
+.mh h2{margin:0;font-size:18px}
+#glQ{margin:0 18px 10px;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+.gl{overflow-y:auto;padding:0 18px 18px;overscroll-behavior:contain}
+.gl h4{font-size:13px;color:var(--acc);margin:16px 0 6px;font-weight:600}
+.gl section{padding:9px 0;border-bottom:1px solid var(--line)}
+.gl section h3{font-size:15px;margin:0 0 2px}
+.gl section p{margin:0;font-size:14px;color:#c9cdd4;line-height:1.55}
+.gl section.hit{background:rgba(159,240,201,.08);border-radius:8px;padding-inline:8px}
+.qm{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--mute);font-size:13px;cursor:pointer;margin-left:6px;vertical-align:1px;padding:0}
+.qm:hover{color:var(--ink);border-color:#414a5c}
+@media(max-width:760px){.camv{left:0;right:0;top:0;bottom:0;border-radius:0;border:0}.cvh{flex-wrap:nowrap}.cvh b{flex:1 1 0;font-size:14px}.cvh .tb{flex:none;height:40px;padding:0 9px;font-size:13px}.cvo{padding:2px 12px;gap:0 14px}.cvf{max-height:38vh;overflow-y:auto}.osd{font-size:11.5px}.osd span{padding:4px 6px}}
+.btn[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+.colnow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:13.5px;color:var(--mute)}
+.colnow b{color:var(--ink);font-weight:600;margin-right:4px}
+.colnow button{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.2);padding:0;cursor:pointer}
+.colnow button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--panel)}
+.curb{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#232835;font-size:13px;padding:0 10px;cursor:pointer;white-space:nowrap}
+.curb[aria-expanded=true]{border-color:var(--acc);color:var(--acc)}
+.curlist{display:grid;gap:3px;margin-top:6px}
+.curlist button{display:flex;justify-content:space-between;gap:8px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:#161a22;padding:0 10px;font-size:13.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.curlist button span{color:var(--mute)}.curlist button[aria-pressed=true]{border-color:var(--acc)}.curlist button[aria-pressed=true] span{color:var(--acc)}
+.rateb{height:28px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--acc);font-size:12.5px;padding:0 10px;cursor:pointer;margin-left:6px;vertical-align:1px}
+.rtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:4px}
+.rtab td{padding:7px 4px;border-bottom:1px solid var(--line)}.rtab td:last-child{text-align:right}
+.mb{padding:0 18px 18px;overflow-y:auto}.mb .note a{color:var(--acc)}
+.cvb{position:relative}
+.cvarr{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,16,.62);color:#fff;font-size:30px;line-height:1;cursor:pointer;z-index:2;display:grid;place-items:center;padding:0 0 4px}
+.cvarr:hover{background:rgba(30,34,44,.85)}.cvarr.l{left:12px}.cvarr.r{right:12px}
+@media(max-width:760px){.cvt span{font-size:11.5px;padding:1px 6px}.cvt .pick{font-size:13px}.cvarr{width:46px;height:46px;top:auto;bottom:10px;transform:none}}
+@media(min-width:761px){body.cvopen .camv{left:0;top:0;bottom:0;right:336px;border-radius:0;border:0;border-right:1px solid var(--line)}body.cvopen .panel{right:0;top:0;bottom:0;border-radius:0;border-top:0;border-bottom:0;border-right:0}}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+@media(max-width:760px){
+.panel{left:0;right:0;top:auto;bottom:0;width:auto;height:46vh;border-radius:16px 16px 0 0;border-bottom:0}
+.panel{transition:height .22s ease}.panel.drag{transition:none}
+.panel.full{height:calc(100vh - 6px);height:calc(100dvh - 6px)}
+.panel.min{height:auto}.panel.min .tabs,.panel.min .pbody{display:none}
+.phead{display:flex;align-items:center;gap:2px;padding:16px 6px 2px 16px;font-weight:600;position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.phead .pt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phead .tb{height:36px;padding:0 9px;font-size:13px}
+.grab{position:absolute;left:50%;top:6px;width:44px;height:5px;border-radius:3px;background:#4a5263;transform:translateX(-50%)}
+}
+</style>
+<aside class="panel float" id="panel" aria-label="분석 패널">
+  <div class="phead" id="phead"><span class="grab" aria-hidden="true"></span><span class="pt">CCTV 사각지대 분석기</span><button class="tb" type="button" id="fullBtn">전체 화면</button><button class="tb" type="button" id="minBtn">접기</button></div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" type="button" data-t="opt" aria-selected="true">최적화</button>
+    <button class="tab" role="tab" type="button" data-t="lib">카메라</button>
+    <button class="tab" role="tab" type="button" data-t="sel">선택 항목</button>
+    <button class="tab" role="tab" type="button" data-t="scene">장면</button>
+  </div>
+  <div class="pbody">
+    <div class="pane on" data-pane="opt">
+      <section><h2>현황<button class="qm" type="button" data-term="tip-stats" aria-label="현황 설명">?</button></h2>
+        <div class="big"><div><b id="kNow">–</b><span>감시</span></div><div><b id="kAvg">–</b><span>시간 평균</span></div><div><b id="kNever">–</b><span>한 번도 안 보임</span></div><div><b id="kOver">–</b><span id="kOverS">중복 구역</span></div><div class="w2"><b id="kCost">–</b><span id="kCostS">카메라 장비가</span></div></div>
+        <p class="note" id="kZone"></p>
+      </section>
+      <section><h2>조건<button class="qm" type="button" data-term="tip-cond" aria-label="조건 설명">?</button></h2>
+        <label class="lab" for="o-pool" style="display:block;margin-top:0">사용할 카메라</label>
+        <select id="o-pool"></select>
+        <div class="row"><label for="o-K">카메라 대수</label><output id="v-K"></output><input type="range" id="o-K" data-o="K" min="1" max="20" step="1"></div>
+        <div class="row"><label for="o-mountH">설치 높이</label><output id="v-mountH"></output><input type="range" id="o-mountH" data-o="mountH" min="2" max="6" step="0.1"></div>
+        <div class="row"><label for="o-ptzSpeed">PTZ 순찰 속도 (새로 놓을 때)</label><output id="v-ptzSpeed"></output><input type="range" id="o-ptzSpeed" data-o="ptzSpeed" min="5" max="120" step="1"></div>
+        <div class="lab">감시 높이 (이 높이에서 보이는지 계산)</div>
+        <div class="seg" id="tH"><button type="button" data-v="0.1">바닥</button><button type="button" data-v="1">몸통 1m</button><button type="button" data-v="1.6">얼굴 1.6m</button></div>
+        <div class="lab">설치할 수 있는 곳</div>
+        <div class="seg" id="where"><button type="button" data-v="wall">벽만</button><button type="button" data-v="both">벽 + 기둥·칸막이</button></div>
+      </section>
+      <section><h2>배치 찾기<button class="qm" type="button" data-term="tip-find" aria-label="배치 찾기 설명">?</button></h2>
+        <div class="acts" style="margin-top:0"><button class="btn main" type="button" id="runK">대수에 맞춰 최적화</button></div>
+        <div class="row"><label for="o-goal">목표 감시율 (시간 평균)</label><output id="v-goal"></output><input type="range" id="o-goal" data-o="goal" min="60" max="100" step="1"></div>
+        <div class="acts" style="margin-top:4px"><button class="btn" type="button" id="runCost">목표를 가장 싸게 채우기</button></div>
+        <div class="prog" id="prog" hidden><b></b></div>
+        <div class="out" id="optOut"></div>
+        <p class="note">잠근 카메라는 그대로 두고 나머지만 다시 배치함. 중요 구역은 세 배 무게로 계산함. ‘혼합’은 비용 기준일 때 차이가 큼. 대수만 따지면 넓게 보는 비싼 카메라가 유리하기 때문임.</p>
+      </section>
+      <section><h2>회전 카메라 보완<button class="qm" type="button" data-term="tip-ptz" aria-label="회전 카메라 보완 설명">?</button></h2>
+        <p class="note" id="ptzInfo" style="margin-top:0"></p>
+        <div class="acts"><button class="btn" type="button" id="runPhase">회전 타이밍 맞추기</button></div>
+        <label class="lab" for="o-fill" style="display:block">빈틈을 메울 고정 카메라</label>
+        <select id="o-fill"></select>
+        <div class="acts"><button class="btn" type="button" id="runFill">고정 카메라 1대로 메우기</button></div>
+        <div class="out" id="ptzOut"></div>
+      </section>
+      <section><h2>사각지대<button class="qm" type="button" data-term="tip-blind" aria-label="사각지대 설명">?</button></h2>
+        <div class="seg" id="mapMode" style="margin:0 0 8px"><button type="button" data-v="now">지금 이 순간</button><button type="button" data-v="cycle">한 주기 전체</button></div>
+        <div class="blind" id="blindList"></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="lib">
+      <section><h2>식별 기준 (DORI)<button class="qm" type="button" data-term="tip-dori" aria-label="DORI 설명">?</button></h2>
+        <div class="seg" id="dori"></div>
+        <p class="note" id="doriNote"></p>
+      </section>
+      <section><h2>카메라 색<button class="qm" type="button" data-term="tip-color" aria-label="카메라 색 설명">?</button></h2>
+        <div class="colrow"><input type="color" id="uniCol" value="#9ff0c9" aria-label="통일할 색"><button class="btn" type="button" id="colUni">카메라 색 통일</button></div>
+        <div class="acts"><button class="btn" type="button" id="colRnd">전부 랜덤</button><button class="btn" type="button" id="colRain">무지개 고르게</button><button class="btn" type="button" id="colRGB">빛의 삼원색</button></div>
+        <div class="colnow" id="colNow"></div>
+        <p class="note">각 카메라의 시야를 자기 색 빛으로 비춤. 여러 대가 겹치는 곳은 빛이 더해져 하얗게 됨.</p>
+      </section>
+      <section><h2>카메라 종류<button class="qm" type="button" data-term="tip-types" aria-label="카메라 종류 설명">?</button><button class="rateb" type="button" id="rateBtn">환율 기준</button></h2><div class="cards" id="cards"></div>
+        <div class="acts"><button class="btn" type="button" id="costReset">가격을 조사값으로 되돌리기</button></div>
+        <p class="note">화각·해상도는 제조사 데이터시트의 대표값임 (<a href="https://www.dahuasecurity.com/th/products/All-Products/Network-Cameras/3-Series/4MP/IPC-HDW3441TM-AS">터렛</a>, <a href="https://global.uniview.com/us/Products/Network_Cameras/SmartSense/1.0/IPC314SB-ADF28KMC-DL-I1/">돔</a>, <a href="https://www.dahuasecurity.com/products/discontinued-products/network-cameras/ipc-hfw3449e-as-ni">불릿</a>, <a href="https://www.dahuasecurity.com/ro/products/All-Products/Discontinued-Products/EZ-IP/IPC-T2B40-ZS">바리포컬</a>, <a href="https://www.dahuasecurity.com/de/products/All-Products/Network-Cameras/WizSense-Series/3-Series/TiOC/IPC-PDW3849-A180-AS-PV">파노라마</a>, <a href="https://www.dahuasecurity.com/bd/products/All-Products/Network-Cameras/WizMind-Panoramic-Series/Fisheye-Series/IPC-EBW81242-AS-S2=S2">어안</a>, <a href="https://www.dahuasecurity.com/sa/products/All-Products/Discontinued-Products/PTZ-Cameras/SD50430U-HNI">PTZ</a>). 거리는 해상도와 화각으로 계산한 값이고, 파노라마 세로 화각은 해상도 비율로 어림함. 가격은 2026년 12월 미국 온라인 판매처(Newegg, 보안장비 유통점 등)에서 조사한 Uniview 동급 제품의 중간값임. 카메라 본체 가격만이며 설치비·녹화기·케이블은 제외. 실제 견적으로 바꿔 쓸 것.</p>
+      </section>
+      <section><h2>윤곽선 두께<button class="qm" type="button" data-term="tip-lw" aria-label="윤곽선 두께 설명">?</button></h2>
+        <div class="lw"><label for="libLw">사람·사물</label><input type="range" id="libLw" data-lw min="1" max="6" step="0.1"><output data-lwo></output></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="sel"><div id="selBody"></div></div>
+
+    <div class="pane" data-pane="scene">
+      <section><h2>예시 공간<button class="qm" type="button" data-term="tip-presets" aria-label="예시 공간 설명">?</button></h2><div class="presets" id="presets"></div><p class="note">예시 배치임. 크기와 위치는 자유롭게 바꿔 쓰면 됨.</p></section>
+      <section><h2>공간 크기<button class="qm" type="button" data-term="tip-room" aria-label="공간 크기 설명">?</button></h2>
+        <div class="row"><label for="r-w">가로</label><output id="v-w"></output><input type="range" id="r-w" min="6" max="40" step="0.5"></div>
+        <div class="row"><label for="r-d">세로</label><output id="v-d"></output><input type="range" id="r-d" min="6" max="30" step="0.5"></div>
+      </section>
+      <section><h2>보기<button class="qm" type="button" data-term="tip-view" aria-label="보기 설명">?</button></h2>
+        <label class="sw" for="s-light">빛으로 보기 (카메라 = 조명, 그림자 = 가려진 곳)<input type="checkbox" id="s-light"></label>
+        <label class="sw" for="s-map">감시 지도 (카메라 색 = 보임, 빨간 빗금 = 사각)<input type="checkbox" id="s-map"></label>
+        <label class="sw" for="s-fr">카메라 시야 윤곽<input type="checkbox" id="s-fr"></label>
+        <label class="sw" for="s-tag">사람 이름표 (카메라 화면과 함께 적용)<input type="checkbox" id="s-tag"></label>
+      </section>
+      <section><h2>편집<button class="qm" type="button" data-term="tip-edit" aria-label="편집 설명">?</button></h2>
+        <div class="acts" style="margin-top:0"><button class="btn" type="button" id="undoBtn">실행 취소</button><button class="btn" type="button" id="redoBtn">다시 실행</button></div>
+        <div class="acts"><button class="btn danger" type="button" id="clrCams">카메라 모두 지우기</button></div>
+        <p class="note">단축키: Delete 삭제 · Q/E 카메라·사람 돌리기 · Space 재생 · Ctrl+Z 실행 취소 · 오른쪽 드래그 화면 이동 · 휠 확대</p>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<div class="camv" id="camv" hidden role="dialog" aria-label="카메라 화면">
+  <div class="cvh"><button class="tb" type="button" id="cvPrev" aria-label="이전 카메라">◀</button><b id="cvTitle"></b><button class="tb" type="button" id="cvNext" aria-label="다음 카메라">▶</button><button class="qm" type="button" data-term="tip-camview" aria-label="카메라 화면 설명">?</button><button class="tb" type="button" id="cvClose">닫기 ×</button></div>
+  <div class="cvo"><label><input type="checkbox" id="cvPpl">사람 위치 표시</label><label><input type="checkbox" id="cvTag">이름표</label><label><input type="checkbox" id="cvCeil">천장</label><label><input type="checkbox" id="cvMap">지도 겹치기</label><label><input type="checkbox" id="cvFog">거리 밖 어둡게</label></div>
+  <div class="cvb" id="cvBody"><button class="cvarr l" type="button" id="cvL" aria-label="이전 카메라">‹</button><button class="cvarr r" type="button" id="cvR" aria-label="다음 카메라">›</button><div class="cvs" id="cvScreen"><canvas id="cvCanvas" aria-label="카메라가 찍는 화면. 끌면 방향이 바뀌고 휠로 줌"></canvas><i class="thirds"></i><div class="osd"><span id="osd1"></span><span id="osd2"></span><span id="osd3"></span><span id="osd4"></span></div><div class="cvt" id="cvTags" aria-hidden="true"></div></div></div>
+  <div class="cvf" id="cvFoot"></div>
+  <div class="lw cvlw"><label for="cvLw">윤곽선 두께</label><input type="range" id="cvLw" data-lw min="1" max="6" step="0.1"><output data-lwo></output></div>
+</div>
+
+<div class="modal" id="rates" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="rtT">
+    <div class="mh"><h2 id="rtT">환율 기준</h2><button class="tb" type="button" id="rtClose">닫기 ×</button></div>
+    <div class="mb" id="rtBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="gloss" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="glT">
+    <div class="mh"><h2 id="glT">용어 설명</h2><button class="tb" type="button" id="glClose">닫기 ×</button></div>
+    <input id="glQ" type="search" placeholder="찾기: 화각, PTZ, 사람, 사각지대…" aria-label="용어 찾기">
+    <div class="gl" id="glList"></div>
+  </div>
+</div>
+
+<script>
+{
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const D2R=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const toast=(t,ms)=>{const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',ms||2600)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+{
+
+/* ============ camera catalog (datasheet typical values) ============ */
+const TYPES={
+  turret:{name:'터렛(아이볼) 고정',short:'터렛',model:'rect',res:2688,h:103,v:55,cost:369,oldCost:1,pr:'229–409',pm:'Uniview IPC3614SB-ADF28KM-I0',lens:'4MP · 2.8mm 고정',note:'매장·사무실 실내에 가장 흔한 형태. 볼 소켓이라 각도 맞추기 쉬움.'},
+  dome:{name:'돔 고정',short:'돔',model:'rect',res:2560,h:101,v:57,cost:409,oldCost:1,pr:'348–442',pm:'Uniview IPC314SB-ADF28K-I0',lens:'4MP · 2.8mm 고정',note:'덮개 안에 렌즈가 있어 방향이 잘 안 보이고 파손에 강함.'},
+  bullet:{name:'불릿 고정',short:'불릿',model:'rect',res:2688,h:80,v:43,cost:359,oldCost:1.1,pr:'320–409',pm:'Uniview IPC2124SB-ADF40KM-I0',lens:'4MP · 3.6mm 고정',note:'눈에 잘 띄어 경고 효과. 좁고 먼 곳: 복도·출입로·외곽.'},
+  vari:{name:'바리포컬 (전동 줌)',short:'바리포컬',model:'rect',res:2560,hW:97,hT:31,vW:54,vT:17,cost:489,oldCost:1.8,pr:'321–719',pm:'Uniview 4MP 2.8–12mm 전동 줌 터렛',lens:'4MP · 2.8–12mm',note:'설치 뒤 화각을 넓게/좁게 바꿀 수 있음. 좁힐수록 멀리 식별.',zoom:true},
+  pano:{name:'파노라마 180° (2렌즈)',short:'파노라마',model:'pano',res:4096,h:180,v:80,cost:769,oldCost:3,pr:'489–969',pm:'Uniview IPC2K28SE-ADF40KMC-WL-I0',lens:'2×4MP 이어붙임',note:'벽 한 곳에서 앞쪽 반원 전체를 한 화면으로.'},
+  fish:{name:'어안 360°',short:'어안',model:'fish',res:3000,h:180,v:180,cost:1889,oldCost:3.5,pr:'1,319–1,975',pm:'Uniview IPC86CEB-AF18KC-I0',lens:'12MP · 1.85mm',note:'천장 가운데에서 방 전체를 한 대로. 가장자리일수록 흐려짐.'},
+  ptz:{name:'PTZ 스피드 돔',short:'PTZ',model:'rect',res:2560,hW:60,vW:40.5,cost:1500,oldCost:8,pr:'1,429–1,529',pm:'Uniview IPC6424SR-X25-VF',lens:'4MP · 30배 줌',note:'머리가 돌며 순찰(수동 0.1–350°/s). 한순간에는 한 방향만 봄.',ptz:true}
+};
+const TK=Object.keys(TYPES);
+const DORI=[['탐지',25,'사람이 있는지'],['관찰',62.5,'옷차림·행동'],['인식',125,'아는 사람인지'],['식별',250,'누구인지 확실히']];
+
+/* ============ state ============ */
+let uid=1;
+const S={room:{w:14,d:10},targetH:1,cams:[],obs:[],zones:[],people:[],
+  opt:{K:5,mountH:2.8,goal:95,where:'both',pool:'mix',dori:1,ptzSpeed:30,fill:'turret'},
+  view:{light:true,map:true,fr:true,tag:true,mapMode:'now'},cost:{},cur:{},baseCur:'KRW',colorMode:null,uniColor:'#9ff0c9',placeType:'turret'};
+TK.forEach(k=>{S.cost[k]=TYPES[k].cost;S.cur[k]='USD'});
+let T0=0,playing=false,pspeed=1,sel=null;
+
+const hsl=(h,s,l)=>{const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1))};return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')};
+const rgb01=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};
+let colorN=0;const RGB3=['#ff3030','#30ff50','#3060ff'];
+const rndColor=()=>hsl(Math.random()*360,.85+Math.random()*.15,.5+Math.random()*.15);
+const nextColor=()=>{const m=S.colorMode,i=colorN++;if(m==='uni')return S.uniColor;if(m==='rgb')return RGB3[i%3];if(m==='rnd')return rndColor();return hsl((150+i*137.508)%360,.9,.58)};
+function applyColorMode(force){const m=S.colorMode;if(!m)return;const n=S.cams.length;
+  S.cams.forEach((c,i)=>{if(m==='uni')c.color=S.uniColor;else if(m==='rgb')c.color=RGB3[i%3];else if(m==='rain')c.color=hsl(i*360/Math.max(n,1),.9,.58);else if(force)c.color=rndColor()})}
+
+function spec(c){const T=TYPES[c.type]||TYPES.turret,ppm=DORI[S.opt.dori][1];let h,v,R;
+  if(c.type==='vari'){const z=clamp(c.zoom||0,0,1);h=T.hW+(T.hT-T.hW)*z;v=T.vW+(T.vT-T.vW)*z}
+  else if(T.ptz){const z=clamp(c.zoom||1,1,30);h=2*Math.atan(Math.tan(T.hW*D2R/2)/z)/D2R;v=2*Math.atan(Math.tan(T.vW*D2R/2)/z)/D2R}
+  else{h=T.h;v=T.v}
+  if(T.model==='rect')R=T.res/(2*Math.tan(h*D2R/2)*ppm);else if(T.model==='pano')R=T.res/(h*D2R)/ppm;else R=T.res/Math.PI/ppm;
+  return {model:T.model,h,v,R:Math.min(R,80)}}
+const isDyn=c=>!!TYPES[c.type].ptz&&c.pmode!=='fixed';
+const cycleOf=c=>c.pmode==='spin'?360/c.speed:2*c.sweep/c.speed;
+function yawAt(c,t){if(!isDyn(c))return c.yaw;const s=(t+c.phase)*c.speed,d=c.dir||1;
+  if(c.pmode==='spin')return c.yaw+d*s;const P=2*c.sweep,m=((s%P)+P)%P,a=m<c.sweep?m:P-m;return c.yaw+d*(a-c.sweep/2)}
+const BIN=3,binOf=y=>((Math.round(y/BIN)%120)+120)%120;
+function autoPitch(c){if(c.type==='fish')return 90;const R=Math.min(spec(c).R,Math.hypot(S.room.w,S.room.d)*.55);return Math.round(clamp(Math.atan2(c.y-S.targetH,R*.42)/D2R,6,70))}
+function mkCam(type,x,z,yaw,o){const c=Object.assign({id:uid++,t:'cam',type,x,z,y:S.opt.mountH,yaw:yaw||0,pitch:null,zoom:TYPES[type].ptz?1:0,pmode:'swing',sweep:180,speed:S.opt.ptzSpeed,phase:0,dir:1,color:nextColor(),lock:false},o||{});
+  if(c.pitch==null)c.pitch=autoPitch(c);return c}
+const mkObs=(x,z,w,d,h,kind)=>({id:uid++,t:'obs',x,z,w,d,h,kind:kind||'선반'});
+const mkZone=(x,z,w,d,name)=>({id:uid++,t:'zone',x,z,w,d,wt:3,name:name||'중요 구역'});
+const yawTo=(dx,dz)=>Math.atan2(dx,dz)/D2R;
+
+const PRESETS=[
+ {name:'편의점',desc:'14×10m · 진열대 3줄, 냉장고 벽, 계산대 · 터렛 2대',make(){S.room={w:14,d:10};S.targetH=1;colorN=0;
+   S.obs=[mkObs(-1.2,-2.6,6,.7,1.8),mkObs(-1.2,-.6,6,.7,1.8),mkObs(-1.2,1.4,6,.7,1.8),mkObs(-6.55,0,.8,8,2.1,'냉장고'),mkObs(4.6,3.1,3,.8,1,'계산대'),mkObs(4.2,-3.2,.15,3.6,3.2,'칸막이')];
+   S.people=[];S.zones=[mkZone(5.6,4.4,2.4,1.1,'출입구'),mkZone(4.6,2.2,3,1,'계산대 앞')];
+   S.cams=[mkCam('turret',6.8,4.8,yawTo(-1,-1)),mkCam('turret',-6.8,-4.8,yawTo(1,1))]}},
+ {name:'사무실',desc:'20×14m · 칸막이, 기둥 4개, 회의실 · 돔 3대',make(){S.room={w:20,d:14};S.targetH=1.6;colorN=0;
+   S.obs=[mkObs(-5,-3,.6,.6,3.2,'기둥'),mkObs(5,-3,.6,.6,3.2,'기둥'),mkObs(-5,3,.6,.6,3.2,'기둥'),mkObs(5,3,.6,.6,3.2,'기둥'),
+     mkObs(6.5,-4.5,.15,5,3.2,'벽'),mkObs(8.25,-2,3.5,.15,3.2,'벽'),
+     mkObs(-6,0,6,.1,1.4,'칸막이'),mkObs(-1,-5.2,.1,3.6,1.4,'칸막이'),mkObs(-1,5.2,.1,3.6,1.4,'칸막이'),mkObs(2,0,4,.1,1.4,'칸막이')];
+   S.people=[];S.zones=[mkZone(0,6.3,3,1.2,'출입구'),mkZone(-8.6,-5.6,2.4,2.4,'서버실 앞')];
+   S.cams=[mkCam('dome',9.8,6.8,yawTo(-1,-.6)),mkCam('dome',-9.8,6.8,yawTo(1,-.8)),mkCam('dome',0,-6.8,0)]}},
+ {name:'지하 주차장',desc:'24×16m · 기둥 6개, 차 10대 · PTZ 2대가 같은 박자로 순찰',make(){S.room={w:24,d:16};S.targetH=1;colorN=0;
+   S.obs=[];for(const x of [-8,0,8])for(const z of [-3,3])S.obs.push(mkObs(x,z,.7,.7,3.2,'기둥'));
+   for(const x of [-10,-6,-2,2,6])for(const z of [-6,6])S.obs.push(mkObs(x,z,1.9,4.6,1.5,'차량'));
+   S.people=[];S.zones=[mkZone(11,0,1.6,4,'출입로'),mkZone(-11.2,0,1.4,2.2,'계단실')];
+   S.cams=[mkCam('ptz',0,7.85,180,{color:'#ff4d4d'}),mkCam('ptz',0,-7.85,0,{color:'#4d7bff'}),mkCam('bullet',11.85,7.85,yawTo(-1,-.5),{color:'#4dff88'})]}},
+ {name:'빈 공간',desc:'12×9m · 장애물 없음',make(){S.room={w:12,d:9};S.targetH=1;colorN=0;S.obs=[];S.zones=[];S.people=[];S.cams=[]}}
+];
+
+/* ============ undo / save ============ */
+const undo=[],redo=[];
+const snap=()=>JSON.stringify({room:S.room,targetH:S.targetH,cams:S.cams,obs:S.obs,zones:S.zones,people:S.people},(k,v)=>k[0]==='_'?undefined:v);
+function pushUndo(){const s=snap();if(undo[undo.length-1]!==s){undo.push(s);if(undo.length>80)undo.shift();redo.length=0}}
+const findId=id=>S.cams.find(c=>c.id===id)||S.obs.find(c=>c.id===id)||S.zones.find(c=>c.id===id)||S.people.find(c=>c.id===id)||null;
+function fixUid(){uid=1+Math.max(0,...S.cams.map(c=>c.id),...S.obs.map(c=>c.id),...S.zones.map(c=>c.id),...S.people.map(c=>c.id))}
+function migrate(){if(!Array.isArray(S.people))S.people=[];for(const p of S.people)if(!POSES[p.pose])p.pose='stand';for(const c of S.cams){if(!TYPES[c.type])c.type='turret';const d={zoom:TYPES[c.type].ptz?1:0,pmode:'swing',sweep:180,speed:30,phase:0,dir:1,lock:false};for(const k in d)if(c[k]==null)c[k]=d[k];if(!c.color)c.color=nextColor();delete c.hfov;delete c.range}}
+function restore(s){const o=JSON.parse(s);Object.assign(S,o);migrate();fixUid();sel=sel?findId(sel.id):null;changed(true)}
+function doUndo(){if(!undo.length)return;redo.push(snap());restore(undo.pop())}
+function doRedo(){if(!redo.length)return;undo.push(snap());restore(redo.pop())}
+
+/* ============ names & people ============ */
+const mkPerson=(x,z,o)=>Object.assign({id:uid++,t:'person',x,z,yaw:0,ht:1.7,pose:'stand',col:['#3f7fd6','#d6603f','#3fa66b','#b65fc9','#d6a53f'][S.people.length%5],name:''},o||{});
+const camName=c=>c.name||'카메라 '+(S.cams.indexOf(c)+1);
+function obsName(o){if(o.name)return o.name;const same=S.obs.filter(q=>q.kind===o.kind);return same.length>1?o.kind+' '+(same.indexOf(o)+1):o.kind}
+const personName=p=>p.name||'사람 '+(S.people.indexOf(p)+1);
+const autoName=it=>{const n=it.name;it.name='';const r=nameOf(it);it.name=n;return r};
+const nameOf=it=>it.t==='cam'?camName(it):it.t==='obs'?obsName(it):it.t==='person'?personName(it):it.name||'중요 구역';
+const personM=p=>{const y=p.yaw*D2R,c=Math.cos(y),s=Math.sin(y),h=p.ht;return mcol([c*h,0,-s*h],[0,h,0],[s*h,0,c*h],[p.x,0,p.z])};
+const personPal=p=>[0xd0a183,p.col,0x2b3344,0x2a211c,0xdedede,0x8a7355].flatMap(lin3);
+const toWorld=(M,v)=>[0,1,2].map(q=>M[q]*v[0]+M[4+q]*v[1]+M[8+q]*v[2]+M[12+q]);
+/* where a point lands in a camera's picture: x,y in -1..1, or null when outside */
+function camPoint(b,p){const v=sub3(p,b.o),d=Math.hypot(...v),z=dot3(v,b.f),x=-dot3(v,b.r),y=dot3(v,b.u),m=b.sp.model;let nx,ny,ok;
+  if(m==='rect'){ok=z>.03;nx=x/(Math.max(z,.03)*b.th);ny=y/(Math.max(z,.03)*b.tv)}
+  else if(m==='pano'){nx=Math.atan2(x,z)/b.hh;ny=Math.atan2(y,Math.hypot(x,z))/b.vh;ok=true}
+  else{const th=Math.acos(clamp(z/(d||1),-1,1))/b.hh,a=Math.atan2(y,x);nx=Math.cos(a)*th;ny=Math.sin(a)*th;ok=th<=1}
+  return {x:nx,y:ny,in:ok&&Math.abs(nx)<=1&&Math.abs(ny)<=1,ok,d}}
+/* how one person looks to one camera right now: share of body points seen, what hides the rest, sharpness, facing */
+function personSeen(c,p){const b=basis(c,yawAt(c,T0)),D=poseData(p.pose),M=personM(p),B=boxesOf(),pts=[...D.body0,...D.head0];let inn=0,vis=0,hv=0;const by=new Map();
+  pts.forEach((q,i)=>{const w=toWorld(M,q);if(!camPoint(b,w).in)return;inn++;const v=sub3(w,b.o),k=B.findIndex(bx=>blocked([bx],...b.o,...v));if(k<0){vis++;if(i>=D.body0.length)hv++}else by.set(k,(by.get(k)||0)+1)});
+  const head=toWorld(M,D.head0[0]),dv=sub3(b.o,head),dist=Math.hypot(...dv),hf=sub3(toWorld(M,add3(D.head0[0],D.hf)),head),cs=dot3(nrm3(hf),nrm3(dv));
+  const ppm=b.R<80?DORI[S.opt.dori][1]*spec(c).R/dist:DORI[S.opt.dori][1]*rawR(c)/dist;let lv=-1;DORI.forEach((d,i)=>{if(ppm>=d[1]*.999)lv=i});
+  const top=[...by].sort((a,e)=>e[1]-a[1])[0];
+  return {n:pts.length,inn,vis,share:vis/pts.length,dist,lv,ppm,face:hv<3?'':cs>.45?'얼굴 보임':cs>-.25?'옆모습':'뒷모습',by:top?S.obs[top[0]]:null}}
+const rawR=c=>{const T=TYPES[c.type],s=spec(c),q=DORI[S.opt.dori][1];return s.model==='rect'?T.res/(2*Math.tan(s.h*D2R/2)*q):s.model==='pano'?T.res/(s.h*D2R)/q:T.res/Math.PI/q};
+const lvTxt=lv=>lv<0?'너무 멀어 알아볼 수 없음':DORI[lv][0]+' 가능';
+function seenTxt(s){if(!s.inn)return '화면 밖';if(!s.vis)return `안 보임 · ${s.by?esc(obsName(s.by))+'에 가려짐':'가려짐'}`;
+  if(s.share<.1)return `거의 안 보임 (${Math.max(1,Math.round(s.share*100))}%) · ${s.by?esc(obsName(s.by))+'에 가려짐':'대부분 화면 밖'} · ${s.dist.toFixed(1)}m`;
+  return `${Math.round(s.share*100)}% 보임${s.by?' · '+esc(obsName(s.by))+'에 일부 가림':s.inn<s.n?' · 일부 화면 밖':''} · ${s.dist.toFixed(1)}m · ${lvTxt(s.lv)}${s.face?' · '+s.face:''}`}
+/* a person counts as seen when at least a tenth of the body is visible at the chosen DORI level */
+const isSeen=s=>s.share>=.1&&s.lv>=S.opt.dori;
+let SEEN=new Map();
+function refreshPeople(){SEEN=new Map();for(const p of S.people)SEEN.set(p.id,S.cams.map(c=>[c,personSeen(c,p)]))}
+const seenCount=()=>S.people.filter(p=>(SEEN.get(p.id)||[]).some(([,s])=>isSeen(s))).length;
+
+/* ============ coverage engine ============ */
+let G=null;
+function basis(c,yaw){const sp=spec(c),y=(yaw==null?c.yaw:yaw)*D2R,p=c.pitch*D2R,cp=Math.cos(p),s=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+  return {o:[c.x,c.y,c.z],f:[sy*cp,-s,cy*cp],r:[cy,0,-sy],u:[sy*s,cp,cy*s],sp,th:Math.tan(Math.min(sp.h,170)*D2R/2),tv:Math.tan(Math.min(sp.v,170)*D2R/2),hh:sp.h*D2R/2,vh:sp.v*D2R/2,R:sp.R}}
+function boxesOf(){return S.obs.map(o=>[o.x-o.w/2,0,o.z-o.d/2,o.x+o.w/2,o.h,o.z+o.d/2])}
+function blocked(B,ox,oy,oz,vx,vy,vz){
+  for(let i=0;i<B.length;i++){const b=B[i];let t0=1e-3,t1=.995,miss=false;
+    for(let a=0;a<3;a++){const o=a===0?ox:a===1?oy:oz,v=a===0?vx:a===1?vy:vz,lo=b[a],hi=b[a+3];
+      if(Math.abs(v)<1e-9){if(o<lo||o>hi){miss=true;break}continue}
+      let ta=(lo-o)/v,tb=(hi-o)/v;if(ta>tb){const t=ta;ta=tb;tb=t}
+      if(ta>t0)t0=ta;if(tb<t1)t1=tb;if(t0>t1){miss=true;break}}
+    if(!miss)return true}
+  return false}
+function camCover(c,g,B,yaw){
+  const b=basis(c,yaw),[ox,oy,oz]=b.o,f=b.f,r=b.r,u=b.u,R2=b.R*b.R,ty=g.ty,out=[],m=b.sp.model;
+  for(let k=0;k<g.N;k++){if(!g.valid[k])continue;
+    const vx=g.px[k]-ox,vy=ty-oy,vz=g.pz[k]-oz,d2=vx*vx+vy*vy+vz*vz;if(d2>R2)continue;
+    const z=vx*f[0]+vy*f[1]+vz*f[2];
+    if(m==='rect'){if(z<=.05)continue;const x=vx*r[0]+vz*r[2];if(Math.abs(x)>b.th*z)continue;const y=vx*u[0]+vy*u[1]+vz*u[2];if(Math.abs(y)>b.tv*z)continue}
+    else if(m==='pano'){const x=vx*r[0]+vz*r[2];if(Math.abs(Math.atan2(x,z))>b.hh)continue;const y=vx*u[0]+vy*u[1]+vz*u[2];if(Math.abs(Math.atan2(y,Math.hypot(x,z)))>b.vh)continue}
+    else{if(z<=Math.sqrt(d2)*Math.max(.01,Math.cos(Math.min(b.hh,1.56))))continue}
+    if(blocked(B,ox,oy,oz,vx,vy,vz))continue;out.push(k)}
+  return Int32Array.from(out)}
+function buildGrid(){
+  const {w,d}=S.room,c=Math.max(.2,Math.ceil(Math.sqrt(w*d/4000)*20)/20),nx=Math.round(w/c),nz=Math.round(d/c),N=nx*nz;
+  const g={nx,nz,N,ty:S.targetH,px:new Float32Array(N),pz:new Float32Array(N),valid:new Uint8Array(N),wt:new Float32Array(N)};
+  const cx=w/nx,cz=d/nz;
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=-w/2+(i+.5)*cx,z=-d/2+(j+.5)*cz;g.px[k]=x;g.pz[k]=z;
+    let ok=1;for(const o of S.obs)if(o.h>S.targetH&&Math.abs(x-o.x)<=o.w/2&&Math.abs(z-o.z)<=o.d/2){ok=0;break}
+    g.valid[k]=ok;let wt=1;for(const zn of S.zones)if(Math.abs(x-zn.x)<=zn.w/2&&Math.abs(z-zn.z)<=zn.d/2)wt=Math.max(wt,zn.wt);g.wt[k]=wt}
+  g.cell=cx*cz;g.B=boxesOf();return g}
+
+/* analysis: static cameras once, PTZ per yaw bin, then per time sample */
+let AN=null,binCache=new Map();
+function binCov(c,bin){const key=c.id+':'+bin+':'+c._sig;let v=binCache.get(key);if(!v){v=camCover(c,G,G.B,bin*BIN);binCache.set(key,v)}return v}
+function compute(){
+  G=buildGrid();binCache=new Map();const N=G.N,stat=[],dyn=[];
+  const scnt=new Uint16Array(N),sC=new Float32Array(N*3);
+  for(const c of S.cams){c._sig=[c.x,c.y,c.z,c.pitch,c.zoom,c.type].join();if(isDyn(c)){dyn.push(c);continue}
+    const cov=camCover(c,G,G.B);c._n=cov.length;const col=rgb01(c.color);for(const k of cov){scnt[k]++;sC[k*3]+=col[0];sC[k*3+1]+=col[1];sC[k*3+2]+=col[2]}stat.push(c)}
+  const W=dyn.length?clamp(Math.max(...dyn.map(cycleOf)),1,90):0,dt=W>40?1:.5,nS=dyn.length?Math.max(2,Math.round(W/dt)):1;
+  const dynCnt=new Uint16Array(N),dC=new Float32Array(N*3),stamp=new Int32Array(N);
+  let vN=0,vW=0,sc=0,scW=0,zN=0,zS=0;
+  for(let k=0;k<N;k++){if(!G.valid[k])continue;vN++;vW+=G.wt[k];if(G.wt[k]>1)zN++;if(scnt[k]){sc++;scW+=G.wt[k];if(G.wt[k]>1)zS++}}
+  const per=[],dynCols=dyn.map(c=>rgb01(c.color));
+  for(let s=0;s<nS;s++){let add=0,addW=0,addZ=0;
+    dyn.forEach((c,i)=>{const cov=binCov(c,binOf(yawAt(c,s*dt))),col=dynCols[i];
+      for(let q=0;q<cov.length;q++){const k=cov[q];dC[k*3]+=col[0]/nS;dC[k*3+1]+=col[1]/nS;dC[k*3+2]+=col[2]/nS;
+        if(!scnt[k]&&stamp[k]!==s+1){stamp[k]=s+1;dynCnt[k]++;add++;addW+=G.wt[k];if(G.wt[k]>1)addZ++}}});
+    per.push({cov:vN?(sc+add)/vN:0,covW:vW?(scW+addW)/vW:0,blindA:(vN-sc-add)*G.cell,zone:zN?(zS+addZ)/zN:null})}
+  const frac=new Float32Array(N);let never=0;for(let k=0;k<N;k++){if(!G.valid[k])continue;frac[k]=scnt[k]?1:dynCnt[k]/nS;if(!frac[k])never++}
+  for(const c of dyn)c._n=binCov(c,binOf(yawAt(c,T0))).length;
+  const avg=per.reduce((a,p)=>a+p.cov,0)/nS,avgW=per.reduce((a,p)=>a+p.covW,0)/nS,worst=per.reduce((a,p)=>Math.min(a,p.cov),1);
+  AN={W,dt,nS,dyn,stat,scnt,sC,dC,frac,per,vN,avg,avgW,worst,neverA:never*G.cell,zoneAvg:zN?per.reduce((a,p)=>a+p.zone,0)/nS:null};
+  refreshPeople();drawMap(true);showStats();drawChart();
+}
+const sampleNow=()=>AN&&AN.nS>1?Math.floor(((T0%AN.W)+AN.W)%AN.W/AN.dt)%AN.nS:0;
+
+/* ============ small 3D renderer (WebGL2, no library) ============
+   Camera light and shadow are computed per pixel from the camera list and the obstacle boxes, with the same geometry as the
+   coverage numbers. Nothing here grows with the number of cameras (no texture unit per camera), so faces can never drop out. */
+const glc=$('#gl'),ov=$('#ov'),octx=ov.getContext('2d'),stage=$('#stage'),panel=$('#panel');
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul3=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm3=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const mcol=(x,y,z,t)=>[x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,t[0],t[1],t[2],1];
+function mul4(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+/* eye, forward, right, up; p0/p5 = projection scale, p8/p9 = image shift */
+function viewProj(e,f,rg,up,p0,p5,p8,p9,n,fr){return mul4([p0,0,0,0,0,p5,0,0,p8,p9,(fr+n)/(n-fr),-1,0,0,2*fr*n/(n-fr),0],
+  [rg[0],up[0],-f[0],0,rg[1],up[1],-f[1],0,rg[2],up[2],-f[2],0,-dot3(rg,e),-dot3(up,e),dot3(f,e),1])}
+const lin3=h=>(typeof h==='string'?rgb01(h):[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255]).map(v=>Math.pow(v,2.2));
+
+/* ---- shapes ---- */
+const SH={};
+SH.box=(()=>{const p=[],n=[],i=[];for(const [a,b,c] of [[[1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,0,1],[1,0,0],[0,1,0]]])for(const s of [1,-1]){const k=p.length/3;
+  for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){for(let q=0;q<3;q++)p.push(.5*(a[q]*s+b[q]*u+c[q]*v));n.push(a[0]*s,a[1]*s,a[2]*s)}i.push(k,k+1,k+2,k,k+2,k+3)}return {p,n,i}})();
+function ball(ws,hs,top){const p=[],n=[],i=[];for(let y=0;y<=hs;y++)for(let x=0;x<=ws;x++){const a=x/ws*Math.PI*2,b=y/hs*Math.PI*(top?.5:1),v=[Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b)];p.push(...v);n.push(...v)}
+  for(let y=0;y<hs;y++)for(let x=0;x<ws;x++){const a=y*(ws+1)+x,b=a+ws+1;i.push(a,b,a+1,a+1,b,b+1)}return {p,n,i}}
+SH.ball=ball(18,12);SH.hemi=ball(20,8,true);
+function tube(seg,r1){const p=[],n=[],i=[];for(let x=0;x<=seg;x++){const a=x/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a);p.push(c*r1,.5,s*r1,c,-.5,s);n.push(c,0,s,c,0,s)}
+  for(let x=0;x<seg;x++){const a=x*2;i.push(a,a+1,a+2,a+2,a+1,a+3)}
+  for(const y of [.5,-.5]){const r=y>0?r1:1,k=p.length/3;p.push(0,y,0);n.push(0,Math.sign(y),0);for(let x=0;x<=seg;x++){const a=x/seg*Math.PI*2;p.push(Math.cos(a)*r,y,Math.sin(a)*r);n.push(0,Math.sign(y),0)}for(let x=0;x<seg;x++)i.push(k,k+1+x,k+2+x)}return {p,n,i}}
+SH.cyl=tube(20,1);
+SH.quad={p:[-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5],n:[0,1,0,0,1,0,0,1,0,0,1,0],i:[0,1,2,0,2,3]};
+
+/* ---- people: jointed mannequin, all sizes as a share of body height, facing +z ---- */
+const POSES={
+  stand:{n:'서기',pel:[0,.53,0],nk:[0,.845,0],ha:[0,1,0],el:[.15,.635,-.01],wr:[.15,.475,.03],kn:[.06,.285,.012],an:[.06,.045,-.01]},
+  walk:{n:'걷기',pel:[0,.52,0],nk:[0,.835,.02],ha:[0,1,.05],el:[.15,.63,-.075],wr:[.14,.48,-.05],elR:[.15,.635,.07],wrR:[.13,.51,.16],kn:[.055,.3,.1],an:[.055,.05,.15],knR:[.055,.285,.005],anR:[.055,.085,-.17],toeR:[0,-.45,.9]},
+  hands:{n:'손 들기',pel:[0,.53,0],nk:[0,.845,0],ha:[0,1,0],el:[.215,.935,.01],wr:[.18,1.09,.03],kn:[.07,.285,.012],an:[.075,.045,-.01]},
+  sit:{n:'의자에 앉기',pel:[0,.285,-.03],nk:[0,.6,-.045],ha:[0,1,.03],el:[.155,.4,.01],wr:[.085,.345,.15],kn:[.07,.29,.21],an:[.07,.045,.215],stool:1},
+  crouch:{n:'쪼그려 앉기',pel:[0,.17,-.07],nk:[0,.455,.055],ha:[0,1,.18],el:[.15,.3,.12],wr:[.07,.24,.25],kn:[.095,.31,.11],an:[.085,.06,.02]},
+  bend:{n:'허리 숙이기',pel:[0,.52,-.07],nk:[0,.67,.21],ha:[0,.35,.94],el:[.14,.49,.23],wr:[.1,.345,.3],kn:[.06,.285,0],an:[.06,.045,-.01]},
+  lie:{n:'누움 (쓰러짐)',pel:[0,.075,.03],nk:[0,.08,.345],ha:[0,0,1],hf:[0,1,0],el:[.2,.04,.2],wr:[.25,.035,.05],kn:[.075,.065,-.215],an:[.09,.045,-.45],toe:[0,1,-.25]}
+};
+const PK=Object.keys(POSES),poseGeo={};
+function poseData(key){if(poseGeo[key])return poseGeo[key];const P=POSES[key]||POSES.stand,o={p:[],n:[],k:[],i:[]},S0=[];
+  const put=(g,M,k)=>{const b=o.p.length/3,c=[0,4,8].map(q=>{const v=[M[q],M[q+1],M[q+2]],l=dot3(v,v)||1;return mul3(v,1/l)});
+    for(let v=0;v<g.p.length;v+=3){const [x,y,z]=[g.p[v],g.p[v+1],g.p[v+2]],[a,e,f]=[g.n[v],g.n[v+1],g.n[v+2]];for(let q=0;q<3;q++)o.p.push(M[q]*x+M[4+q]*y+M[8+q]*z+M[12+q]);
+      o.n.push(...nrm3([0,1,2].map(q=>c[0][q]*a+c[1][q]*e+c[2][q]*f)));o.k.push(k)}for(const q of g.i)o.i.push(q+b)};
+  const frame=(y,hint)=>{const Y=nrm3(y);let X=cross3(Y,hint||[0,0,1]);if(Math.hypot(...X)<.05)X=cross3(Y,[1,0,0]);X=nrm3(X);return [X,Y,cross3(X,Y)]};
+  const egg=(c,axis,rx,ry,rz,k,hint)=>{const [X,Y,Z]=frame(axis,hint);put(SH.ball,mcol(mul3(X,rx),mul3(Y,ry),mul3(Z,rz),c),k)};
+  const limb=(a,b,ra,rb,k)=>{const d=sub3(b,a),[X,Y,Z]=frame(d),L=Math.hypot(...d);put(tube(14,rb/ra),mcol(mul3(X,ra),mul3(Y,L),mul3(Z,ra),mul3(add3(a,b),.5)),k);
+    for(const [q,r] of [[a,ra],[b,rb]])put(SH.ball,mcol([r,0,0],[0,r,0],[0,0,r],q),k);for(const t of [.15,.5,.85])S0.push(add3(a,mul3(d,t)))};
+  const ax=nrm3(sub3(P.nk,P.pel)),ha=nrm3(P.ha),hf=P.hf||nrm3(sub3([0,0,1],mul3(ha,ha[2]))),head=add3(P.nk,mul3(ha,.088));
+  const fw=P.hf||nrm3(sub3([0,0,1],mul3(ax,ax[2])));
+  egg(add3(P.pel,mul3(ax,.2)),ax,.118,.135,.074,1,fw);egg(add3(P.pel,mul3(ax,.1)),ax,.098,.12,.07,1,fw);egg(P.pel,ax,.1,.072,.076,2,fw);
+  limb(add3(P.nk,mul3(ax,-.03)),add3(P.nk,mul3(ha,.045)),.034,.03,0);
+  egg(head,ha,.052,.07,.06,0,hf);egg(add3(add3(head,mul3(ha,.014)),mul3(hf,-.012)),ha,.056,.064,.058,3,hf);egg(add3(add3(head,mul3(hf,.058)),mul3(ha,-.008)),ha,.009,.014,.012,0,hf);
+  for(const s of [1,-1]){const R=s<0,g=(a,b)=>{const v=R&&P[b]?P[b]:P[a];return [v[0]*s,v[1],v[2]]};
+    const sh=add3(add3(P.nk,mul3(ax,-.05)),[.118*s,0,0]),hp=add3(P.pel,[.056*s,-.012*ax[1],-.012*ax[2]]),el=g('el','elR'),wr=g('wr','wrR'),kn=g('kn','knR'),an=g('an','anR');
+    limb(sh,el,.036,.028,1);limb(el,wr,.025,.019,0);const hd=nrm3(sub3(wr,el));egg(add3(wr,mul3(hd,.03)),hd,.019,.038,.026,0);
+    limb(hp,kn,.056,.04,2);limb(kn,an,.039,.027,2);const toe=nrm3(R&&P.toeR?P.toeR:P.toe||[0,0,1]),ft=add3(an,mul3(toe,.035));egg([ft[0],Math.max(ft[1]-.02,.022),ft[2]],toe,.03,.075,.023,4,[0,1,0])}
+  o.body=o.i.length;
+  if(P.stool){put(SH.cyl,mcol([.105,0,0],[0,.03,0],[0,0,.105],[0,.205,-.04]),5);for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]])put(SH.box,mcol([.016,0,0],[0,.19,0],[0,0,.016],[x*.066,.095,-.04+z*.066]),5)}
+  for(const t of [.0,.1,.2,.28])for(const x of [-.07,0,.07])S0.push(add3(add3(P.pel,mul3(ax,t)),[x,0,0]));
+  const hs=[head,add3(head,mul3(ha,.06)),add3(head,mul3(hf,.05)),add3(head,[.045,0,0]),add3(head,[-.045,0,0])];
+  o.body0=S0;o.head0=hs;o.hf=hf;o.top=0;for(let v=1;v<o.p.length;v+=3)o.top=Math.max(o.top,o.p[v]);return poseGeo[key]=o}
+
+/* ---- shaders ---- */
+const VS=`#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aK;
+uniform mat4 uVP,uM;uniform mat3 uNM;out vec3 vW,vN;flat out int vK;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=uNM*aN;vK=int(aK+.5);gl_Position=uVP*w;}`;
+const FS=`#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+in vec3 vW,vN;flat in int vK;out vec4 oC;
+uniform vec3 uPal[6];uniform vec3 uEmi,uEye;uniform float uAmb,uSun,uGain;uniform int uNC,uNB,uGrid;uniform vec4 uFog;uniform vec2 uHalf;
+uniform sampler2D uCams,uBox;
+bool blk(vec3 o,vec3 v,float d){vec3 iv=1./(v+vec3(lessThan(abs(v),vec3(1e-6)))*1e-5);float lim=1.-.012/d;
+  for(int j=0;j<uNB;j++){vec3 a=(texelFetch(uBox,ivec2(0,j),0).xyz-o)*iv,b=(texelFetch(uBox,ivec2(1,j),0).xyz-o)*iv,l=min(a,b),h=max(a,b);
+    if(max(max(l.x,l.y),max(l.z,1e-3))<=min(min(h.x,h.y),min(h.z,lim)))return true;}
+  return false;}
+vec3 camLight(vec3 p,vec3 n){vec3 s=vec3(0.);
+  for(int i=0;i<uNC;i++){vec4 a=texelFetch(uCams,ivec2(0,i),0);vec3 v=p-a.xyz;float d=length(v);if(d>a.w||d<.02)continue;
+    float nl=-dot(n,v)/d;if(nl<=0.)continue;
+    vec4 F=texelFetch(uCams,ivec2(1,i),0),Q=texelFetch(uCams,ivec2(2,i),0),U=texelFetch(uCams,ivec2(3,i),0),C=texelFetch(uCams,ivec2(4,i),0);
+    float z=dot(v,F.xyz),x=dot(v,Q.xyz),y=dot(v,U.xyz),e=1.;
+    if(F.w<.5){if(z<=.03)continue;float m=max(abs(x)/(Q.w*z),abs(y)/(U.w*z));if(m>1.)continue;e=smoothstep(1.,.985,m);}
+    else if(F.w<1.5){if(abs(atan(x,z))>Q.w||abs(atan(y,length(vec2(x,z))))>U.w)continue;}
+    else if(z<=.01*d)continue;
+    if(blk(a.xyz,v,d))continue;
+    s+=C.rgb*(.3+.7*nl)*e*smoothstep(a.w,a.w*.97,d)/(1.+C.w*d*d);}
+  return s;}
+float gridLine(vec2 q,float w){vec2 f=abs(fract(q-.5)-.5),a=fwidth(q);vec2 l=1.-smoothstep(a*w,a*(w+1.),f);return max(l.x,l.y)*clamp(1.-max(a.x,a.y)*2.,0.,1.);}
+void main(){vec3 n=normalize(vN);if(dot(n,uEye-vW)<0.)n=-n;vec3 alb=uPal[vK];
+  if(uGrid==1)alb*=1.-.3*gridLine(vW.xz+uHalf,0.);
+  if(uGrid==2)alb*=1.-.35*gridLine((vW.xz+uHalf)/1.2,0.);
+  vec3 c=alb*(uAmb*mix(vec3(.5,.48,.46),vec3(1.,1.02,1.06),n.y*.5+.5)+uSun*max(dot(n,normalize(vec3(.4,.8,.45))),0.)+camLight(vW,n)*uGain)+uEmi;
+  c=pow(1.-exp(-c*1.35),vec3(1./2.2));
+  if(uFog.w>0.){float f=smoothstep(uFog.x,uFog.y,distance(vW,uEye))*uFog.w;c=mix(c,vec3(.035,.04,.05),f);}
+  oC=vec4(c,1.);}`;
+const FLV=`#version 300 es
+layout(location=0) in vec3 aP;layout(location=3) in vec4 aC;uniform mat4 uVP,uM;uniform vec4 uCol;out vec4 vC;void main(){vC=aC*uCol;gl_Position=uVP*uM*vec4(aP,1.);}`;
+const FLF=`#version 300 es
+precision mediump float;in vec4 vC;out vec4 oC;void main(){oC=vC;}`;
+const TXV=`#version 300 es
+layout(location=0) in vec3 aP;uniform mat4 uVP,uM;out vec2 vU;void main(){vU=aP.xz+.5;gl_Position=uVP*uM*vec4(aP,1.);}`;
+const TXF=`#version 300 es
+precision highp float;in vec2 vU;uniform sampler2D uT;uniform float uA;out vec4 oC;uniform vec2 uWD;void main(){vec4 c=texture(uT,vU);float b=1.-smoothstep(.02,.05,distance(c.rgb,vec3(1.,.227,.282)));vec2 p=vU*uWD;float q=(p.x+p.y)*2.2,w=fwidth(q),h=smoothstep(.5-w,.5+w,abs(fract(q)-.5)*2.);oC=vec4(mix(c.rgb,mix(vec3(.55,0.,.05),vec3(1.,.3,.32),h),b),c.a*mix(1.,mix(1.,.72,h),b)*uA);}`;
+const FULL=`#version 300 es
+out vec2 vU;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vU=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const DIR=`uniform int uMode;uniform vec3 uF,uR,uU;uniform vec2 uHV;
+vec3 dirOf(vec2 uv){vec2 p=uv*2.-1.;if(uMode==1){float az=p.x*uHV.x,el=p.y*uHV.y;return uF*cos(el)*cos(az)-uR*cos(el)*sin(az)+uU*sin(el);}
+  float th=length(p)*uHV.x,ph=atan(p.y,p.x);return uF*cos(th)+(-uR*cos(ph)+uU*sin(ph))*sin(th);}`;
+const SPF=`#version 300 es
+precision highp float;in vec2 vU;uniform samplerCube uC;out vec4 oC;${DIR}
+void main(){if(uMode==2&&length(vU*2.-1.)>1.){oC=vec4(0.,0.,0.,1.);return;}oC=vec4(texture(uC,dirOf(vU)).rgb,1.);}`;
+/* outline pass. mask: r = person, g = part of the person not behind an object, b = highlighted item */
+const OUF=`#version 300 es
+precision highp float;in vec2 vU;uniform sampler2D uT;uniform samplerCube uC;uniform vec2 uPx;uniform float uP,uH;out vec4 oC;${DIR}
+vec4 M(vec2 u){if(uMode==0)return texture(uT,u);if(uMode==2&&length(u*2.-1.)>1.)return vec4(0.);return texture(uC,dirOf(u));}
+void main(){vec4 c=M(vU),o=vec4(0.),far=vec4(0.);
+  for(int i=0;i<16;i++){float a=float(i)*.3927;vec2 d=vec2(cos(a),sin(a))*uPx;o=max(o,max(M(vU+d),M(vU+d*.55)));far=max(far,M(vU+d*1.45));}
+  vec3 SEE=vec3(.1,.92,1.),HID=vec3(1.,.13,.62),PICK=vec3(1.,.78,.08);vec4 r=vec4(0.);
+  #define OVER(col,al) r=vec4(mix(r.rgb,col,al/max(al+r.a*(1.-al),1e-4)),al+r.a*(1.-al))
+  float hid=clamp(c.r-c.g,0.,1.)*uP;
+  if(uP>0.){float e=clamp(o.r-c.r,0.,1.),k=clamp(far.r-c.r,0.,1.);OVER(vec3(0.),k*.55*uP);OVER(HID,hid*.6);OVER(mix(HID,SEE,step(.35,o.g)),e*uP);}
+  if(uH>0.){float e=clamp(o.b-c.b,0.,1.),k=clamp(far.b-c.b,0.,1.);OVER(vec3(0.),k*.5*uH);OVER(PICK,c.b*.2*uH);OVER(PICK,e*uH);}
+  oC=r;}`;
+const CUBE=[[[1,0,0],[0,-1,0]],[[-1,0,0],[0,-1,0]],[[0,1,0],[0,0,1]],[[0,-1,0],[0,0,-1]],[[0,0,1],[0,-1,0]],[[0,0,-1],[0,-1,0]]];
+
+function makeGL(canvas,onRestore){
+  const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:false});if(!gl)return null;
+  let P,M,poseM,tex,rt,cu,lost=false,pw=1,ph=1,mapVer=-1,U;
+  const prog=(v,f)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error(gl.getProgramInfoLog(p));
+    const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)||0;for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm.replace(/\[0\]$/,'')]=gl.getUniformLocation(p,nm)}return {p,u}};
+  const buf=(loc,arr,n)=>{gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,0,0)};
+  const mesh=g=>{const v=gl.createVertexArray();gl.bindVertexArray(v);buf(0,g.p,3);buf(1,g.n,3);if(g.k)buf(2,g.k,1);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(g.i),gl.STATIC_DRAW);gl.bindVertexArray(null);return {v,n:g.i.length,body:g.body||g.i.length}};
+  const newTex=(tgt,flt)=>{const t=gl.createTexture();gl.bindTexture(tgt,t);gl.texParameteri(tgt,gl.TEXTURE_MIN_FILTER,flt);gl.texParameteri(tgt,gl.TEXTURE_MAG_FILTER,flt);for(const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(tgt,w,gl.CLAMP_TO_EDGE);return t};
+  function init(){
+    P={lit:prog(VS,FS),flat:prog(FLV,FLF),tx:prog(TXV,TXF),sp:prog(FULL,SPF),ou:prog(FULL,OUF)};M={};for(const k in SH)M[k]=mesh(SH[k]);poseM={};rt=null;cu=null;mapVer=-1;
+    const dyn=n=>{const v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,28,12);gl.bindVertexArray(null);return {v,b}};
+    M.dyn=dyn();const e=[];for(let a=0;a<3;a++)for(const s of [-.5,.5])for(const t of [-.5,.5]){const p=[0,0,0],q=[0,0,0];p[a]=-.5;q[a]=.5;p[(a+1)%3]=q[(a+1)%3]=s;p[(a+2)%3]=q[(a+2)%3]=t;e.push(...p,...q)}
+    M.edge={v:gl.createVertexArray(),n:24};gl.bindVertexArray(M.edge.v);buf(0,e,3);gl.bindVertexArray(null);M.none=gl.createVertexArray();
+    tex={cams:newTex(gl.TEXTURE_2D,gl.NEAREST),box:newTex(gl.TEXTURE_2D,gl.NEAREST),map:newTex(gl.TEXTURE_2D,gl.LINEAR)}}
+  init();
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
+  canvas.addEventListener('webglcontextrestored',()=>{lost=false;init();onRestore&&onRestore()});
+  const bind=(unit,tgt,t)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(tgt,t)};
+  const fdata=(t,w,rows)=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);const h=Math.max(1,rows.length),a=new Float32Array(w*h*4);rows.forEach((r,i)=>a.set(r,i*w*4));gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,w,h,0,gl.RGBA,gl.FLOAT,a)};
+  const pose=k=>poseM[k]||(poseM[k]=mesh(poseData(k)));
+  const setM=(u,m)=>{gl.uniformMatrix4fv(u.uM,false,m)};
+  const pal=new Float32Array(18);
+  function lit(ms,m,col,o){o=o||{};setM(U,m);const nm=new Float32Array(9);for(let c=0;c<3;c++){const q=c*4,l=m[q]*m[q]+m[q+1]*m[q+1]+m[q+2]*m[q+2]||1;for(let r=0;r<3;r++)nm[c*3+r]=m[q+r]/l}gl.uniformMatrix3fv(U.uNM,false,nm);
+    if(o.pal)gl.uniform3fv(U.uPal,o.pal);else{pal.set(col);gl.uniform3fv(U.uPal,pal)}gl.uniform3fv(U.uEmi,o.emi||[0,0,0]);gl.uniform1i(U.uGrid,o.grid||0);gl.bindVertexArray(ms.v);if(!ms.body||o.k)gl.vertexAttrib1f(2,0);gl.drawElements(gl.TRIANGLES,ms.n,gl.UNSIGNED_SHORT,0)}
+  const boxM=o=>mcol([o.w,0,0],[0,o.h,0],[0,0,o.d],[o.x,o.h/2,o.z]);
+  function dynDraw(mode,arr){if(!arr.length)return;gl.bindVertexArray(M.dyn.v);gl.bindBuffer(gl.ARRAY_BUFFER,M.dyn.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.DYNAMIC_DRAW);gl.drawArrays(mode,0,arr.length/7)}
+  const ID=mcol([1,0,0],[0,1,0],[0,0,1],[0,0,0]);
+  /* one full picture of the room. o: VP, eye, lights, amb, sun, gain, fog, hide (camera id), ceil, map, zones, fr, film */
+  function world(o){
+    const {w,d}=S.room,RH=roomH(),eye=o.eye;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+    gl.useProgram(P.lit.p);U=P.lit.u;gl.uniformMatrix4fv(U.uVP,false,o.VP);gl.uniform3fv(U.uEye,eye);gl.uniform1f(U.uAmb,o.amb);gl.uniform1f(U.uSun,o.sun);gl.uniform1f(U.uGain,o.gain||0);gl.uniform4fv(U.uFog,o.fog||[0,1,0,0]);gl.uniform2f(U.uHalf,w/2,d/2);
+    gl.uniform1i(U.uNC,o.lights.length);gl.uniform1i(U.uNB,S.obs.length);bind(0,gl.TEXTURE_2D,tex.cams);bind(1,gl.TEXTURE_2D,tex.box);gl.uniform1i(U.uCams,0);gl.uniform1i(U.uBox,1);
+    const wc=lin3(o.film?0x9a9a98:0x2f333b);
+    lit(M.quad,mcol([w,0,0],[0,1,0],[0,0,d],[0,0,0]),lin3(o.film?0x77726a:0x615d56),{grid:1});
+    for(const [c,n,t,L] of [[[0,RH/2,-d/2],[0,0,1],[1,0,0],w],[[0,RH/2,d/2],[0,0,-1],[1,0,0],w],[[-w/2,RH/2,0],[1,0,0],[0,0,1],d],[[w/2,RH/2,0],[-1,0,0],[0,0,1],d]])
+      if(dot3(sub3(eye,c),n)>1e-3)lit(M.quad,mcol(mul3(t,L),n,[0,RH,0],c),wc);
+    if(o.ceil&&eye[1]<RH)lit(M.quad,mcol([w,0,0],[0,-1,0],[0,0,d],[0,RH,0]),lin3(0xb4b4b0),{grid:2});
+    for(const b of S.obs)lit(M.box,boxM(b),lin3(OCOL[b.kind]||0x8a7f6e),{emi:!o.film&&sel===b?[.02,.13,.08]:null});
+    for(const p of S.people)lit(pose(p.pose),personM(p),null,{pal:personPal(p),emi:!o.film&&sel===p?[.015,.07,.05]:null});
+    for(const c of S.cams){if(c.id===o.hide)continue;for(const q of camParts(c))lit(M[q[0]],q[1],q[2],{emi:q[3]||(!o.film&&sel===c?[.03,.1,.09]:null)})}
+    /* thin lines and see-through layers */
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    gl.useProgram(P.flat.p);const F=P.flat.u;gl.uniformMatrix4fv(F.uVP,false,o.VP);gl.bindVertexArray(M.edge.v);gl.vertexAttrib4f(3,1,1,1,1);gl.uniform4fv(F.uCol,o.film?[0,0,0,.35]:[1,1,1,.2]);
+    for(const b of S.obs){setM(F,boxM({w:b.w+.004,h:b.h+.004,d:b.d+.004,x:b.x,z:b.z}));gl.drawArrays(gl.LINES,0,24)}
+    if(o.map&&MAPD){gl.useProgram(P.tx.p);const T=P.tx.u;bind(0,gl.TEXTURE_2D,tex.map);if(mapVer!==MAPD.ver){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,MAPD.w,MAPD.h,0,gl.RGBA,gl.UNSIGNED_BYTE,MAPD.px);mapVer=MAPD.ver}
+      gl.uniform1i(T.uT,0);gl.uniform1f(T.uA,o.map);gl.uniform2f(T.uWD,w,d);gl.uniformMatrix4fv(T.uVP,false,o.VP);setM(T,mcol([w,0,0],[0,1,0],[0,0,d],[0,S.targetH+.01,0]));gl.bindVertexArray(M.quad.v);gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0)}
+    gl.useProgram(P.flat.p);
+    if(o.zones){gl.uniform4f(F.uCol,1,1,1,1);setM(F,ID);const a=[],l=[],y=S.targetH+.03;for(const z of S.zones){const c=sel===z?[1,1,1]:[.79,.65,1],q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[z.x+u*z.w/2,y,z.z+v*z.d/2]);
+        for(const i of [0,1,2,0,2,3])a.push(...q[i],.79,.65,1,.14);for(let i=0;i<4;i++)l.push(...q[i],...c,1,...q[(i+1)%4],...c,1)}dynDraw(gl.TRIANGLES,a);dynDraw(gl.LINES,l)}
+    if(o.fr){gl.uniform4f(F.uCol,1,1,1,1);setM(F,ID);const a=[],l=[];for(const c of S.cams){const b=basis(c,yawAt(c,T0)),on=sel===c,k=rgb01(c.color),e=[c.x,c.y,c.z],g=ringDirs(b).map(v=>{let t=b.R;if(v[1]<-1e-4)t=Math.min(t,c.y/-v[1]);return add3(e,mul3(v,t))}),n=g.length,st=Math.max(1,Math.round(n/8));
+        g.forEach((p,i)=>{const q=g[(i+1)%n],al=on?.12:.05,la=on?.9:.34;a.push(...e,...k,al,...p,...k,al,...q,...k,al);if(i%st===0)l.push(...e,...k,la,...p,...k,la);l.push(...p,...k,la,...q,...k,la)})}
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);dynDraw(gl.TRIANGLES,a);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);dynDraw(gl.LINES,l)}
+    gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null)}
+  /* what is a person / which part is hidden / which item is highlighted */
+  function mask(VP,ppl,hl){
+    gl.colorMask(true,true,true,true);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+    gl.useProgram(P.flat.p);const F=P.flat.u;gl.uniformMatrix4fv(F.uVP,false,VP);gl.uniform4f(F.uCol,1,1,1,1);gl.vertexAttrib4f(3,1,1,1,1);
+    const people=()=>{for(const p of S.people){const m=pose(p.pose);setM(F,personM(p));gl.bindVertexArray(m.v);gl.drawElements(gl.TRIANGLES,m.body,gl.UNSIGNED_SHORT,0)}};
+    if(ppl){gl.colorMask(false,false,false,false);gl.bindVertexArray(M.box.v);for(const b of S.obs){setM(F,boxM(b));gl.drawElements(gl.TRIANGLES,M.box.n,gl.UNSIGNED_SHORT,0)}
+      gl.depthMask(false);gl.colorMask(false,true,false,false);people();gl.disable(gl.DEPTH_TEST);gl.colorMask(true,false,false,false);people()}
+    if(hl){gl.disable(gl.DEPTH_TEST);gl.colorMask(false,false,true,false);if(hl.t==='person'){const m=pose(hl.pose);setM(F,personM(hl));gl.bindVertexArray(m.v);gl.drawElements(gl.TRIANGLES,m.body,gl.UNSIGNED_SHORT,0)}
+      else if(hl.t==='obs'){setM(F,boxM(hl));gl.bindVertexArray(M.box.v);gl.drawElements(gl.TRIANGLES,M.box.n,gl.UNSIGNED_SHORT,0)}}
+    gl.colorMask(true,true,true,true);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(null)}
+  function flatRT(){if(rt&&rt.w===pw&&rt.h===ph)return rt;if(rt){gl.deleteTexture(rt.t);gl.deleteFramebuffer(rt.f);gl.deleteRenderbuffer(rt.d)}
+    const t=newTex(gl.TEXTURE_2D,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,pw,ph,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const f=gl.createFramebuffer(),d=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,pw,ph);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);return rt={t,f,d,w:pw,h:ph}}
+  function cubeRT(){const s=Math.max(pw,ph)>900?1024:640;if(cu&&cu.s===s)return cu;if(cu){for(const t of [cu.a,cu.b])gl.deleteTexture(t);gl.deleteFramebuffer(cu.f);gl.deleteRenderbuffer(cu.d)}
+    const mk=()=>{const t=newTex(gl.TEXTURE_CUBE_MAP,gl.LINEAR);for(let i=0;i<6;i++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,0,gl.RGBA8,s,s,0,gl.RGBA,gl.UNSIGNED_BYTE,null);return t};
+    const a=mk(),b=mk(),f=gl.createFramebuffer(),d=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,s,s);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);return cu={a,b,f,d,s}}
+  function outline(mode,b,ppl,hlA,th){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,pw,ph);gl.useProgram(P.ou.p);const Q=P.ou.u;bind(0,gl.TEXTURE_2D,mode?tex.map:rt.t);bind(1,gl.TEXTURE_CUBE_MAP,mode?cu.b:null);gl.uniform1i(Q.uT,0);gl.uniform1i(Q.uC,1);
+    gl.uniform1i(Q.uMode,mode);if(b)dirU(Q,b,mode);gl.uniform2f(Q.uPx,th/pw,th/ph);gl.uniform1f(Q.uP,ppl?1:0);gl.uniform1f(Q.uH,hlA);
+    gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.bindVertexArray(M.none);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.BLEND)}
+  const dirU=(Q,b,mode)=>{gl.uniform1i(Q.uMode,mode);gl.uniform3fv(Q.uF,b.f);gl.uniform3fv(Q.uR,b.r);gl.uniform3fv(Q.uU,b.u);gl.uniform2f(Q.uHV,b.hh,mode===2?b.hh:b.vh)};
+  const upload=o=>{fdata(tex.cams,5,o.lights);fdata(tex.box,2,S.obs.map(q=>[q.x-q.w/2,0,q.z-q.d/2,0,q.x+q.w/2,q.h,q.z+q.d/2,0]))};
+  const start=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,pw,ph);gl.clearColor(.027,.031,.043,1);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)};
+  return {gl,size(w,h,dpr){const a=Math.max(1,Math.round(w*dpr)),b=Math.max(1,Math.round(h*dpr));if(a!==pw||b!==ph||canvas.width!==a||canvas.height!==b){pw=canvas.width=a;ph=canvas.height=b}},
+    /* ordinary perspective picture */
+    flat(o,ppl,hl,hlA,th){if(lost)return;upload(o);start();world(o);if(ppl||hl){const t=flatRT();gl.bindFramebuffer(gl.FRAMEBUFFER,t.f);gl.viewport(0,0,pw,ph);mask(o.VP,ppl,hl);outline(0,null,ppl,hl?hlA:0,th)}},
+    /* 180° strip (mode 1) or round 360° picture (mode 2): six faces, then unwrapped */
+    wide(o,b,mode,ppl,hl,hlA,th){if(lost)return;upload(o);const c=cubeRT();gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);
+      for(let i=0;i<6;i++){const [f,up]=CUBE[i],VP=viewProj(o.eye,f,cross3(f,up),up,1,1,0,0,.03,200);gl.bindFramebuffer(gl.FRAMEBUFFER,c.f);gl.viewport(0,0,c.s,c.s);gl.colorMask(true,true,true,true);gl.depthMask(true);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,c.a,0);gl.clearColor(.027,.031,.043,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);world(Object.assign({},o,{VP}));
+        if(ppl||hl){gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,c.b,0);mask(VP,ppl,hl)}}
+      start();gl.disable(gl.DEPTH_TEST);gl.useProgram(P.sp.p);bind(0,gl.TEXTURE_CUBE_MAP,c.a);gl.uniform1i(P.sp.u.uC,0);dirU(P.sp.u,b,mode);gl.bindVertexArray(M.none);gl.drawArrays(gl.TRIANGLES,0,3);
+      if(ppl||hl){gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);outline(mode,b,ppl,hl?hlA:0,th)}}}}
+let R=null;try{R=makeGL(glc,()=>need=true)}catch(e){console.error(e)}
+if(!R){$('#glerr').hidden=false;R={size(){},flat(){},wide(){}}}
+/* ============ what is drawn ============ */
+/* sharpness: full when still, lowered step by step while moving if the device cannot keep up */
+let QL=1,Q=1,slowN=0,lastDraw=0;
+const DPR=()=>Math.min(devicePixelRatio||1,2)*Q;
+const roomH=()=>Math.max(3.2,...S.cams.map(c=>c.y+.15));
+const OCOL={'선반':0x8a7f6e,'냉장고':0x9aa6ad,'계산대':0x8c6f58,'칸막이':0x6b6f78,'벽':0x6b6f78,'기둥':0x7a766f,'차량':0x58657a};
+let MAPD=null,lastS=-1,COMPS=[],OVER={a:0,p:0,cv:0},HL=null;
+function updOver(){const so=$('#stOver');if(so)so.textContent=OVER.a.toFixed(1)+'㎡';const el=$('#kOver');if(!el)return;el.textContent=OVER.a.toFixed(1)+'㎡';$('#kOverS').textContent=`중복 구역 (감시의 ${(OVER.p*100).toFixed(0)}%)`}
+/* small housings for each camera type: [mesh, matrix, colour, glow] */
+function camParts(c){const b=basis(c,yawAt(c,T0)),o=b.o,at=(x,y,z)=>add3(o,add3(mul3(b.r,x),add3(mul3(b.u,y),mul3(b.f,z)))),body=lin3(0x3a414e),k=lin3(c.color),out=[];
+  const box=(w,h,d,z)=>out.push(['box',mcol(mul3(b.r,w),mul3(b.u,h),mul3(b.f,d),at(0,0,z||0)),body]),cyl=(r,l,z,col,glow)=>out.push(['cyl',mcol(mul3(b.r,r),mul3(b.f,l),mul3(b.u,r),at(0,0,z)),col||body,glow]);
+  if(c.type==='turret'||c.type==='ptz'){const r=c.type==='ptz'?.18:.14;out.push(['ball',mcol(mul3(b.r,r),mul3(b.u,r),mul3(b.f,r),o),body]);cyl(.062,.06,r)}
+  else if(c.type==='dome'){out.push(['hemi',mcol(mul3(b.r,.17),mul3(b.f,.17),mul3(b.u,.17),o),body]);cyl(.17,.03,-.01)}
+  else if(c.type==='bullet'){cyl(.075,.42,0)}else if(c.type==='vari')box(.19,.17,.38);else if(c.type==='pano')box(.42,.14,.16);else cyl(.18,.07,0);
+  const lz={turret:.175,ptz:.215,dome:.17,bullet:.215,vari:.195,pano:.085,fish:.04}[c.type],glow=mul3(k,1.4);
+  if(c.type==='pano')for(const x of [-.12,.12])out.push(['cyl',mcol(mul3(b.r,.05),mul3(b.f,.03),mul3(b.u,.05),at(x,0,lz)),k,glow]);else cyl(.05,.03,lz,k,glow);
+  if(c.type!=='fish')out.push(['cyl',mcol([.035,0,0],[0,.3,0],[0,0,.035],[c.x,c.y+.17,c.z]),lin3(0x505764)]);return out}
+/* cameras as lamps: one row of numbers per camera */
+const camRows=()=>S.cams.map(c=>{const b=basis(c,yawAt(c,T0)),m={rect:0,pano:1,fish:2}[b.sp.model],k=lin3(c.color);return [...b.o,b.R,...b.f,m,...b.r,m===1?b.hh:b.th,...b.u,m===1?b.vh:b.tv,...k,0]});
+/* plain ceiling lamps, used for the camera picture so it looks like a lit room */
+function lampRows(){const {w,d}=S.room,nx=clamp(Math.round(w/8),1,3),nz=clamp(Math.round(d/8),1,2),r=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)r.push([-w/2+(i+.5)*w/nx,roomH()-.03,-d/2+(j+.5)*d/nz,80,0,-1,0,2,1,0,0,1,0,0,1,1,1,.97,.92,.02]);return r}
+/* light mixing: each camera adds its colour; overlaps add up toward white */
+function comps(blindFn){const seen=new Uint8Array(G.N),out=[],nx=G.nx;
+  for(let k=0;k<G.N;k++){if(!G.valid[k]||seen[k]||!blindFn(k))continue;let n=0,sx=0,sz=0,zz=0;const st=[k];seen[k]=1;
+    while(st.length){const q=st.pop();n++;sx+=G.px[q];sz+=G.pz[q];if(G.wt[q]>1)zz++;const i=q%nx,j=(q-i)/nx;
+      for(const [a,b] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]){if(a<0||b<0||a>=nx||b>=G.nz)continue;const t=b*nx+a;if(!seen[t]&&G.valid[t]&&blindFn(t)){seen[t]=1;st.push(t)}}}
+    const area=n*G.cell;if(area>=.2)out.push({area,x:sx/n,z:sz/n,zone:zz>0})}
+  return out.sort((a,b)=>b.area-a.area)}
+function drawMap(force){
+  if(!G||!AN)return;const s=sampleNow();if(!force&&s===lastS)return;lastS=s;
+  const D=new Uint8Array(G.N*4),N=G.N,cyc=S.view.mapMode==='cycle';
+  const C=new Float32Array(AN.sC),n=new Uint16Array(AN.scnt);
+  if(cyc){for(let k=0;k<N*3;k++)C[k]+=AN.dC[k];for(let k=0;k<N;k++)if(AN.frac[k]>0&&!n[k])n[k]=1}
+  else AN.dyn.forEach(c=>{const cov=binCov(c,binOf(yawAt(c,s*AN.dt))),col=rgb01(c.color);for(let q=0;q<cov.length;q++){const k=cov[q];n[k]++;C[k*3]+=col[0];C[k*3+1]+=col[1];C[k*3+2]+=col[2]}});
+  {const nn=cyc?new Uint16Array(AN.scnt):n;if(cyc)AN.dyn.forEach(c=>{const cov=binCov(c,binOf(yawAt(c,s*AN.dt)));for(let q=0;q<cov.length;q++)nn[cov[q]]++});
+    let ov=0,cv=0;for(let k=0;k<N;k++){if(!G.valid[k])continue;if(nn[k])cv++;if(nn[k]>1)ov++}OVER={a:ov*G.cell,p:cv?ov/cv:0,cv:cv*G.cell};updOver()}
+  for(let k=0;k<N;k++){const p=k*4;if(!G.valid[k]){D[p+3]=0;continue}
+    if(!n[k]){D[p]=255;D[p+1]=58;D[p+2]=72;D[p+3]=G.wt[k]>1?250:215;continue}
+    let r=Math.min(1,C[k*3]),g=Math.min(1,C[k*3+1]),b=Math.min(1,C[k*3+2]);const w=clamp((n[k]-1)*.22,0,.7);r+=(1-r)*w;g+=(1-g)*w;b+=(1-b)*w;
+    let a=n[k]>1?170:120;
+    if(cyc&&AN.frac[k]<1){const f=AN.frac[k];r=r*f+1*(1-f);g=g*f+.62*(1-f);b=b*f+.25*(1-f);a=200}
+    D[p]=r*255;D[p+1]=g*255;D[p+2]=b*255;D[p+3]=a}
+  MAPD={w:G.nx,h:G.nz,px:D,ver:++mapVerN};
+  COMPS=cyc?comps(k=>AN.frac[k]===0):comps(k=>!n[k]);
+  renderBlind();need=true}
+let mapVerN=0;
+/* corners of what a camera covers, for the see-through cones */
+function ringDirs(b){const sp=b.sp,out=[],dir=(az,el)=>{const ce=Math.cos(el),sa=Math.sin(az),ca=Math.cos(az),se=Math.sin(el);return [b.f[0]*ce*ca+b.r[0]*ce*sa+b.u[0]*se,b.f[1]*ce*ca+b.u[1]*se,b.f[2]*ce*ca+b.r[2]*ce*sa+b.u[2]*se]};
+  if(sp.model==='rect')for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const d=[b.f[0]+b.r[0]*sx*b.th+b.u[0]*sy*b.tv,b.f[1]+b.u[1]*sy*b.tv,b.f[2]+b.r[2]*sx*b.th+b.u[2]*sy*b.tv],l=Math.hypot(...d);out.push(d.map(x=>x/l))}
+  else if(sp.model==='pano'){for(let i=0;i<=10;i++)out.push(dir(-b.hh+2*b.hh*i/10,-b.vh));for(let i=10;i>=0;i--)out.push(dir(-b.hh+2*b.hh*i/10,b.vh))}
+  else{const a=Math.min(b.hh,1.55);for(let i=0;i<28;i++){const p=i/28*Math.PI*2,sa=Math.sin(a),ca=Math.cos(a);out.push([b.f[0]*ca+(b.r[0]*Math.cos(p)+b.u[0]*Math.sin(p))*sa,b.f[1]*ca+b.u[1]*Math.sin(p)*sa,b.f[2]*ca+(b.r[2]*Math.cos(p)+b.u[2]*Math.sin(p))*sa])}}
+  return out}
+function syncViews(){refreshPeople();const e=$('#stPpl');if(e)e.textContent=seenCount()+'/'+S.people.length;renderSeen();need=true}
+/* highlight one item with a thick outline that fades out */
+const HLT=4200;
+function setHL(it){HL={it,t:performance.now()};need=true;syncBlk()}
+const hlA=()=>{if(!HL)return 0;const e=(performance.now()-HL.t)/HLT;return e>=1?0:e<.55?1:1-(e-.55)/.45};
+
+/* ============ camera screen: what one camera actually films, shown large ============ */
+const CV=Object.assign({map:false,fog:true,ppl:true,ceil:true},store.get('cctv-cv',{}),{open:false,id:null});
+const cvEl=$('#camv'),cvScreen=$('#cvScreen'),cvCanvas=$('#cvCanvas');
+let R2=null;
+function ensureR2(){if(R2)return R2;try{R2=makeGL(cvCanvas,()=>need=true)}catch(e){console.error(e);R2=null}return R2}
+const cvTarget=()=>{let c=S.cams.find(x=>x.id===CV.id)||null;if(!c&&S.cams.length)c=S.cams[0];CV.id=c?c.id:null;return c};
+function cvAspect(c){const sp=spec(c);if(sp.model==='rect')return Math.tan(sp.h*D2R/2)/Math.tan(sp.v*D2R/2);if(sp.model==='pano')return sp.h/sp.v;return 1}
+function openCam(c){if(!c){toast('먼저 카메라를 놓을 것');return}if(!ensureR2()){toast('이 브라우저에서는 카메라 화면을 그릴 수 없음');return}CV.open=true;CV.id=c.id;if(sel!==c){sel=c;renderSel();syncViews()}showTab('sel');layoutCV()}
+function closeCV(){CV.open=false;layoutCV()}
+function layoutCV(){cvEl.hidden=!CV.open;document.body.classList.toggle('cvopen',CV.open);if(!CV.open){need=true;return}const c=cvTarget();if(!c){closeCV();return}
+  for(const [id,k] of CVCK)$('#'+id).checked=CV[k];syncTag();syncLw();
+  $('#cvL').hidden=$('#cvR').hidden=S.cams.length<2;
+  $('#cvTitle').innerHTML=`<span class="dot" style="background:${esc(c.color)}"></span>${esc(camName(c))} · ${esc(TYPES[c.type].name)}`;
+  updCVFoot(true);
+  const body=$('#cvBody'),aw=body.clientWidth,ah=body.clientHeight,a=cvAspect(c);let w=aw,h=w/a;if(h>ah){h=ah;w=h*a}w=Math.max(80,Math.floor(w));h=Math.max(60,Math.floor(h));
+  R2.size(w,h,DPR());cvScreen.style.width=w+'px';cvScreen.style.height=h+'px';need=true}
+window.layoutCVRef=layoutCV;
+function occl(c,yaw){const b=basis(c,yaw),B=G.B,[ox,oy,oz]=b.o,f=b.f,r=b.r,u=b.u,R2b=b.R*b.R,ty=G.ty,m=b.sp.model,per=new Map();let inV=0,bl=0;
+  for(let k=0;k<G.N;k++){if(!G.valid[k])continue;const vx=G.px[k]-ox,vy=ty-oy,vz=G.pz[k]-oz,d2=vx*vx+vy*vy+vz*vz;if(d2>R2b)continue;const z=vx*f[0]+vy*f[1]+vz*f[2];
+    if(m==='rect'){if(z<=.05)continue;const x=vx*r[0]+vz*r[2];if(Math.abs(x)>b.th*z)continue;const y=vx*u[0]+vy*u[1]+vz*u[2];if(Math.abs(y)>b.tv*z)continue}
+    else if(m==='pano'){const x=vx*r[0]+vz*r[2];if(Math.abs(Math.atan2(x,z))>b.hh)continue;const y=vx*u[0]+vy*u[1]+vz*u[2];if(Math.abs(Math.atan2(y,Math.hypot(x,z)))>b.vh)continue}
+    else if(z<=Math.sqrt(d2)*.01)continue;
+    inV++;let best=-1,bt=2;
+    for(let i=0;i<B.length;i++){const bx=B[i];let t0=1e-3,t1=.995,miss=false;
+      for(let a=0;a<3;a++){const o=a===0?ox:a===1?oy:oz,v=a===0?vx:a===1?vy:vz,lo=bx[a],hi=bx[a+3];if(Math.abs(v)<1e-9){if(o<lo||o>hi){miss=true;break}continue}
+        let ta=(lo-o)/v,tb=(hi-o)/v;if(ta>tb){const t=ta;ta=tb;tb=t}if(ta>t0)t0=ta;if(tb<t1)t1=tb;if(t0>t1){miss=true;break}}
+      if(!miss&&t0<bt){bt=t0;best=i}}
+    if(best>=0){bl++;per.set(best,(per.get(best)||0)+1)}}
+  return {inA:inV*G.cell,blA:bl*G.cell,list:[...per].sort((a,b)=>b[1]-a[1])}}
+let footT=0,footHold=false,footHTML='';
+function updCVFoot(force){if(!CV.open||!G||(footHold&&!force))return;const now=performance.now();if(!force&&now-footT<300)return;footT=now;const c=cvTarget();if(!c)return;
+  const yaw=yawAt(c,T0),o=occl(c,yaw),sp=spec(c),pc=o.inA?o.blA/o.inA:0,T=TYPES[c.type];
+  $('#osd1').innerHTML=`<i class="rec"></i>CAM ${String(S.cams.indexOf(c)+1).padStart(2,'0')} · ${esc(c.name||T.short)}`;
+  $('#osd2').textContent=isDyn(c)?`순찰 ${(((T0%AN.W)+AN.W)%AN.W).toFixed(1)}초`:'';
+  $('#osd3').textContent=`화각 ${sp.h.toFixed(0)}°×${sp.v.toFixed(0)}°${T.ptz||T.zoom?' · 줌 '+(T.ptz?'×'+(+c.zoom).toFixed(1):sp.h.toFixed(0)+'°'):''}`;
+  $('#osd4').textContent=`방향 ${Math.round(((yaw%360)+540)%360-180)}° · 기울기 ${Math.round(c.pitch)}° · 높이 ${c.y.toFixed(1)}m`;
+  const list=o.list.slice(0,8);
+  const h=`<div>${esc(T.lens)} · ${DORI[S.opt.dori][0]} 거리 ${sp.R.toFixed(1)}m${CV.fog?' (그 너머는 어둡게 표시)':''} · ${T.ptz||T.zoom?'화면을 끌면 방향 변경, 휠로 줌':'화면을 끌면 방향 변경'}</div>
+  <div>${S.targetH<.5?'바닥':S.targetH+'m 높이'} 기준으로 시야 안 ${o.inA.toFixed(1)}㎡ 중 ${o.blA>0?`<em>${o.blA.toFixed(1)}㎡ (${Math.round(pc*100)}%)가 장애물에 가려짐</em> · 누르면 화면에 윤곽선으로 표시`:'가려진 곳 없음'}</div>`+
+  (list.length?`<div class="blk">${list.map(([i,n])=>`<button type="button" data-oid="${S.obs[i].id}">${esc(obsName(S.obs[i]))} · ${(n*G.cell).toFixed(1)}㎡ 가림</button>`).join('')}<button type="button" class="ed" data-edit hidden></button></div>`:'')+
+  (S.people.length?`<div class="blk ppl">${S.people.map(p=>{const s=personSeen(c,p);return `<button type="button" data-oid="${p.id}" class="${!s.inn?'oof':s.share>=.1?'on':'no'}"><b>${esc(personName(p))}</b> ${seenTxt(s)}</button>`}).join('')}</div>`:'');
+  if(h!==footHTML){footHTML=h;$('#cvFoot').innerHTML=h}syncBlk()}
+/* pressed state of the chips, and the shortcut to edit the item last pressed */
+function syncBlk(){const on=HL&&hlA()>0?HL.it.id:null;$$('#cvFoot [data-oid]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.oid===on));
+  const e=$('#cvFoot [data-edit]');if(e){const it=sel&&(sel.t==='obs'||sel.t==='person')?sel:null;e.hidden=!it||!narrow();if(it)e.textContent=nameOf(it)+' 편집하러 가기'}}
+function renderCV(){if(!CV.open||!R2)return;const c=cvTarget();if(!c)return;
+  const b=basis(c,yawAt(c,T0)),sp=b.sp,mode=sp.model==='rect'?0:sp.model==='pano'?1:2,a=hlA(),hl=a>0&&HL.it!==c&&findId(HL.it.id)?HL.it:null,ppl=CV.ppl&&S.people.length>0;
+  const o={eye:b.o,film:true,lights:lampRows(),gain:.62,amb:.72,sun:.12,fog:CV.fog?[sp.R,sp.R*1.12+.4,0,.86]:null,hide:c.id,ceil:CV.ceil,map:CV.map?.6:0,zones:CV.map,fr:false};
+  const th=lineW()*DPR();
+  if(mode)R2.wide(o,b,mode,ppl,hl,a,th);else{o.VP=viewProj(b.o,b.f,mul3(b.r,-1),b.u,1/b.th,1/b.tv,0,0,.03,200);R2.flat(o,ppl,hl,a,th)}
+  drawTags(b,hl,a)}
+/* name tags over the camera picture */
+let tagHTML='';
+function drawTags(b,hl,a){const w=cvScreen.clientWidth,h=cvScreen.clientHeight,out=[];
+  const tag=(p,cls,txt,al)=>{const q=camPoint(b,p);if(!q.ok)return;let x=q.x,y=q.y;if(!q.in&&cls!=='pick')return;x=clamp(x,-.86,.86);y=clamp(y,-.8,.88);out.push(`<span class="${cls}" style="left:${((x*.5+.5)*w).toFixed(0)}px;top:${((.5-y*.5)*h).toFixed(0)}px;opacity:${(al==null?1:al).toFixed(2)}">${txt}</span>`)};
+  if(CV.ppl&&S.view.tag)for(const p of S.people){if(hl===p)continue;const M=personM(p),D=poseData(p.pose),s=personSeen(CVC(),p);if(!s.inn)continue;tag(headTop(p,M,D),s.share>=.1?'per':'per hid',esc(personName(p))+(s.share>=.1?'':' (가려짐)'))}
+  if(hl){let p;if(hl.t==='person')p=headTop(hl,personM(hl),poseData(hl.pose));else{/* the highest corner that is on screen, else the middle */
+      const cs=[];for(const u of [-.5,0,.5])for(const v of [-.5,0,.5])for(const y of [0,.5,1])cs.push([hl.x+u*hl.w,hl.h*y,hl.z+v*hl.d]);const on=cs.map(q=>[q,camPoint(b,q)]).filter(q=>q[1].in);
+      if(on.length){const mx=on.reduce((s,q)=>s+q[1].x,0)/on.length;p=on.sort((m,n)=>(n[1].y-Math.abs(n[1].x-mx)*.6)-(m[1].y-Math.abs(m[1].x-mx)*.6))[0][0]}else p=[hl.x,hl.h/2,hl.z]}
+    tag(p,'pick',esc(nameOf(hl)),a)}
+  const t=out.join('');if(t!==tagHTML){tagHTML=t;$('#cvTags').innerHTML=t}}
+const CVC=()=>cvTarget();
+const headTop=(p,M,D)=>{const q=toWorld(M,D.head0[1]);return [q[0],q[1]+.1,q[2]]};
+let cvDrag=null;
+cvScreen.addEventListener('pointerdown',e=>{const c=cvTarget();if(!c)return;cvScreen.setPointerCapture(e.pointerId);cvDrag={x:e.clientX,y:e.clientY,moved:false,c}});
+cvScreen.addEventListener('pointermove',e=>{if(!cvDrag)return;const dx=e.clientX-cvDrag.x,dy=e.clientY-cvDrag.y;if(!cvDrag.moved&&Math.hypot(dx,dy)<3)return;
+  if(!cvDrag.moved){pushUndo();cvDrag.moved=true}cvDrag.x=e.clientX;cvDrag.y=e.clientY;const c=cvDrag.c,sp=spec(c),k=Math.min(sp.v,120)/Math.max(cvScreen.clientHeight,60);
+  c.yaw=((c.yaw+dx*k+540)%360)-180;c.pitch=clamp(c.pitch-dy*k,0,90);renderSelVals();scheduleCompute();updCVFoot(false);need=true});
+const cvUp=()=>{if(cvDrag&&cvDrag.moved)changed();cvDrag=null};cvScreen.addEventListener('pointerup',cvUp);cvScreen.addEventListener('pointercancel',cvUp);
+cvScreen.addEventListener('wheel',e=>{const c=cvTarget();if(!c)return;const T=TYPES[c.type];if(!T.zoom&&!T.ptz)return;e.preventDefault();
+  if(T.zoom)c.zoom=clamp((c.zoom||0)-e.deltaY*.0015,0,1);else c.zoom=clamp((c.zoom||1)*Math.exp(-e.deltaY*.002),1,30);renderSelVals();layoutCV();scheduleCompute();clearTimeout(cvScreen.t);cvScreen.t=setTimeout(()=>{pushUndo();changed()},400)},{passive:false});
+/* outline width in screen pixels; thinner by default on phones until the user picks one */
+const lineW=()=>CV.lw||(narrow()?1.7:2.4);
+const saveCV=()=>store.set('cctv-cv',{map:CV.map,fog:CV.fog,ppl:CV.ppl,ceil:CV.ceil,lw:CV.lw});
+function syncLw(){$$('[data-lw]').forEach(i=>i.value=lineW());$$('[data-lwo]').forEach(o=>o.textContent=lineW().toFixed(1)+'px')}
+$$('[data-lw]').forEach(i=>i.addEventListener('input',()=>{CV.lw=+i.value;saveCV();syncLw();need=true}));
+/* person name tags: one setting shared by the 3D view and the camera screen */
+function syncTag(){$('#cvTag').checked=$('#s-tag').checked=S.view.tag;$('#cvTag').disabled=!CV.ppl}
+$('#cvTag').addEventListener('change',e=>{S.view.tag=e.target.checked;store.set('cctv-view',S.view);syncTag();need=true});
+const CVCK=[['cvPpl','ppl'],['cvCeil','ceil'],['cvMap','map'],['cvFog','fog']];
+for(const [id,k] of CVCK)$('#'+id).addEventListener('change',e=>{CV[k]=e.target.checked;saveCV();syncTag();updCVFoot(true);need=true});
+$('#cvFoot').addEventListener('pointerdown',()=>{footHold=true;setTimeout(()=>footHold=false,1200)});
+$('#cvFoot').addEventListener('click',e=>{footHold=false;if(e.target.closest('[data-edit]')){closeCV();showTab('sel');return}
+  const b=e.target.closest('[data-oid]');if(!b)return;const it=findId(+b.dataset.oid);if(!it)return;
+  if(sel!==it){sel=it;renderSel();showTab('sel')}setHL(it);if(!personOrIn(it))toast(nameOf(it)+'은(는) 지금 이 화면 밖에 있음')});
+const personOrIn=it=>it.t!=='person'||personSeen(cvTarget(),it).inn>0;
+$('#camBtn').addEventListener('click',()=>openCam(sel&&sel.t==='cam'?sel:cvTarget()));
+$('#cvClose').addEventListener('click',closeCV);
+const cvStep=d=>{if(!S.cams.length)return;const c=cvTarget(),i=(S.cams.indexOf(c)+d+S.cams.length)%S.cams.length;openCam(S.cams[i])};
+$('#cvPrev').addEventListener('click',()=>cvStep(-1));$('#cvNext').addEventListener('click',()=>cvStep(1));
+$('#cvL').addEventListener('click',()=>cvStep(-1));$('#cvR').addEventListener('click',()=>cvStep(1));
+
+/* ============ camera control ============ */
+const FOVY=45*D2R,view={t:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z}},r:20,th:.7,ph:.9};
+let W=1,H=1,need=true,EYE=null;
+/* the bird's-eye camera: position, axes, projection scale, and the shift that keeps the room clear of the panel */
+function placeCam(){const s=Math.sin(view.ph),t=[view.t.x,view.t.y,view.t.z],e=add3(t,mul3([s*Math.sin(view.th),Math.cos(view.ph),s*Math.cos(view.th)],view.r)),f=nrm3(sub3(t,e)),rg=[Math.cos(view.th),0,-Math.sin(view.th)],up=cross3(rg,f);
+  const p5=1/Math.tan(FOVY/2),p0=p5/(W/H),open=narrow()&&!panel.classList.contains('min'),p8=narrow()?0:350/W,p9=open?-Math.min(panel.offsetHeight,H*.6)/H:0;
+  EYE={e,f,rg,up,p0,p5,p8,p9,VP:viewProj(e,f,rg,up,p0,p5,p8,p9,.1,300)};need=true}
+const project=p=>{const v=sub3(p,EYE.e),z=dot3(v,EYE.f);if(z<.1)return null;return [((EYE.p0*dot3(v,EYE.rg)/z-EYE.p8)*.5+.5)*W,(.5-(EYE.p5*dot3(v,EYE.up)/z-EYE.p9)*.5)*H,z]};
+const narrow=()=>matchMedia('(max-width:760px)').matches;
+function usable(){if(narrow()&&!panel.classList.contains('min'))return {w:W,h:H-panel.offsetHeight};return {w:narrow()?W:W-350,h:H}}
+function fitView(top){const {w,h}=usable(),a=Math.max(.4,w/Math.max(h,100)),need2=Math.max(S.room.w/Math.min(a,1.6),S.room.d)*.5+1.5;
+  view.t.set(0,0,0);view.r=clamp(need2/Math.tan(FOVY/2)*(top?1:1.05)*(narrow()?H/Math.max(h,100):1),6,90);view.th=top?0:.62;view.ph=top?.02:.88;placeCam()}
+function sizeAll(){R.size(W,H,DPR());if(CV.open&&R2)R2.size(cvScreen.clientWidth,cvScreen.clientHeight,DPR())}
+function resize(){W=stage.clientWidth;H=stage.clientHeight;const dpr=Math.min(devicePixelRatio||1,2);R.size(W,H,DPR());ov.width=W*dpr;ov.height=H*dpr;octx.setTransform(dpr,0,0,dpr,0,0);placeCam();drawChart();document.documentElement.style.setProperty('--ph',(narrow()?panel.offsetHeight:0)+'px');if(window.layoutCVRef&&CV.open)layoutCVRef();need=true}
+const rsObs=new ResizeObserver(resize);rsObs.observe(stage);
+
+/* ============ picking & dragging ============ */
+let RAY=null;
+function setRay(e){const r=glc.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width*2-1,ny=-(e.clientY-r.top)/r.height*2+1;
+  RAY={o:EYE.e,d:nrm3(add3(EYE.f,add3(mul3(EYE.rg,(nx+EYE.p8)/EYE.p0),mul3(EYE.up,(ny+EYE.p9)/EYE.p5))))}}
+function planeHit(y){const {o,d}=RAY;if(Math.abs(d[1])<1e-6)return null;const t=(y-o[1])/d[1];if(t<0)return null;return [o[0]+d[0]*t,o[2]+d[2]*t]}
+function hitBox(lo,hi){let t0=0,t1=1e9;for(let a=0;a<3;a++){const o=RAY.o[a],v=RAY.d[a]||1e-9;let x=(lo[a]-o)/v,y=(hi[a]-o)/v;if(x>y)[x,y]=[y,x];t0=Math.max(t0,x);t1=Math.min(t1,y)}return t0<=t1?t0:null}
+function pickItem(){let best=null;const got=(it,t)=>{if(t!=null&&(!best||t<best.t))best={it,t}};
+  for(const c of S.cams){const v=sub3([c.x,c.y,c.z],RAY.o),q=dot3(v,RAY.d),m=dot3(v,v)-q*q;if(q>0&&m<.42*.42)got(c,q-Math.sqrt(.42*.42-m))}
+  for(const o of S.obs)got(o,hitBox([o.x-o.w/2,0,o.z-o.d/2],[o.x+o.w/2,o.h,o.z+o.d/2]));
+  for(const p of S.people){const lie=p.pose==='lie',y=p.yaw*D2R,ex=lie?Math.abs(Math.sin(y))*.5*p.ht+.2:.26,ez=lie?Math.abs(Math.cos(y))*.5*p.ht+.2:.26,h=hitBox([p.x-ex,0,p.z-ez],[p.x+ex,poseData(p.pose).top*p.ht+.05,p.z+ez]);got(p,h==null?null:h-.15)}
+  for(const z of S.zones){const q=planeHit(S.targetH+.03);if(q&&Math.abs(q[0]-z.x)<=z.w/2&&Math.abs(q[1]-z.z)<=z.d/2)got(z,Math.hypot(q[0]-RAY.o[0],S.targetH+.03-RAY.o[1],q[1]-RAY.o[2]))}
+  return best?{it:best.it,y:RAY.o[1]+RAY.d[1]*best.t}:null}
+let tool='select',drag=null;const ptrs=new Map();
+const snapV=v=>Math.round(v*10)/10;
+function clampItem(it){const hw=S.room.w/2,hd=S.room.d/2,mw=it.t==='cam'?0:it.t==='person'?.25:(it.w||0)/2,md=it.t==='cam'?0:it.t==='person'?.25:(it.d||0)/2;it.x=clamp(it.x,-hw+mw,hw-mw);it.z=clamp(it.z,-hd+md,hd-md)}
+function setTool(t){tool=t;$$('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));
+  if(t!=='select')toast({cam:'바닥을 누르면 그 자리에 '+TYPES[S.placeType].short+' 카메라를 설치함',obs:'바닥을 누르면 선반을 놓음',person:'바닥을 누르면 그 자리에 사람을 세움',zone:'바닥을 누르면 중요 구역을 만듦'}[t])}
+function select(it){sel=it;if($('#colNow'))syncColorUI();if(it&&it.t==='cam'&&CV.open){CV.id=it.id;layoutCV()}renderSel();if(it)showTab('sel');syncViews()}
+glc.addEventListener('contextmenu',e=>e.preventDefault());
+glc.addEventListener('pointerdown',e=>{
+  glc.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){drag={mode:'pinch',d:pdist(),r:view.r};return}
+  setRay(e);
+  if(tool!=='select'&&e.button===0){const p=planeHit(0);if(p){pushUndo();let it;const x=snapV(p[0]),z=snapV(p[1]);
+      if(tool==='cam'){it=mkCam(S.placeType,x,z,yawTo(-x||.01,-z))}
+      else if(tool==='obs'){it=mkObs(x,z,2,.6,1.8,'선반');S.obs.push(it)}else if(tool==='person'){it=mkPerson(x,z);S.people.push(it)}else{it=mkZone(x,z,2,1.5);S.zones.push(it)}
+      if(tool==='cam')S.cams.push(it);clampItem(it);setTool('select');sel=it;changed();showTab('sel')}
+    drag=null;return}
+  const h=e.button===0&&!e.shiftKey?pickItem():null;
+  if(h&&h.it){if(sel!==h.it)select(h.it);const p=planeHit(h.y);drag={mode:'move',it:h.it,y:h.y,off:p?[h.it.x-p[0],h.it.z-p[1]]:[0,0],x0:e.clientX,y0:e.clientY,moved:false};return}
+  drag={mode:(e.button===2||e.button===1||e.shiftKey)?'pan':'orbit',x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
+});
+const pdist=()=>{const a=[...ptrs.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
+glc.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!drag)return;
+  if(drag.mode==='pinch'){if(ptrs.size===2){view.r=clamp(drag.r*drag.d/Math.max(pdist(),10),3,120);placeCam()}return}
+  if(drag.mode==='move'){if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<4)return;if(!drag.moved){pushUndo();drag.moved=true}
+    setRay(e);const p=planeHit(drag.y);if(!p)return;drag.it.x=snapV(p[0]+drag.off[0]);drag.it.z=snapV(p[1]+drag.off[1]);clampItem(drag.it);scheduleCompute();renderSelVals();return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.mode==='orbit'){view.th-=dx*.006;view.ph=clamp(view.ph-dy*.006,.02,1.5)}
+  else{const k=view.r*.0016,cs=Math.cos(view.th),sn=Math.sin(view.th);view.t.x+=-dx*cs*k-dy*sn*k;view.t.z+=dx*sn*k-dy*cs*k;
+    view.t.x=clamp(view.t.x,-S.room.w,S.room.w);view.t.z=clamp(view.t.z,-S.room.d,S.room.d)}
+  placeCam()});
+function endPtr(e){ptrs.delete(e.pointerId);if(!drag)return;
+  if(drag.mode==='move'&&drag.moved)changed();
+  else if(drag.mode==='move'&&drag.it.t==='cam')openCam(drag.it);
+  else if(drag.mode==='orbit'&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<4&&sel)select(null);
+  if(ptrs.size<2)drag=null}
+glc.addEventListener('pointerup',endPtr);glc.addEventListener('pointercancel',endPtr);
+glc.addEventListener('wheel',e=>{e.preventDefault();view.r=clamp(view.r*Math.exp(e.deltaY*.0012),3,120);placeCam()},{passive:false});
+
+/* ============ change pipeline ============ */
+let cTimer=0;
+function scheduleCompute(){if(cTimer)return;cTimer=requestAnimationFrame(()=>{cTimer=0;compute();syncViews()})}
+function changed(){applyColorMode(false);compute();syncViews();renderSel();store.set('cctv-planner-v1',JSON.parse(snap()));syncSceneUI();syncAddBtn();syncColorUI();if(CV.open)layoutCV()}
+
+/* ============ overlay labels ============ */
+function drawOverlay(){octx.clearRect(0,0,W,H);const font=(w,s)=>octx.font=`${w} ${s}px "IBM Plex Sans KR",sans-serif`;octx.textBaseline='middle';
+  if(S.view.map)COMPS.slice(0,12).forEach((c,i)=>{const q=project([c.x,S.targetH,c.z]);if(!q)return;const [x,y]=q;
+    octx.beginPath();octx.arc(x,y,11,0,Math.PI*2);octx.fillStyle='#ff6b6b';octx.fill();octx.lineWidth=2;octx.strokeStyle='rgba(10,10,12,.85)';octx.stroke();
+    octx.fillStyle='#2a0606';font(700,12);octx.textAlign='center';octx.fillText(String(i+1),x,y+.5);
+    const t=c.area.toFixed(1)+'㎡';font(600,12);octx.textAlign='left';const tw=octx.measureText(t).width;
+    octx.fillStyle='rgba(10,12,16,.8)';octx.fillRect(x+14,y-9,tw+8,18);octx.fillStyle='#ffd0d0';octx.fillText(t,x+18,y+.5)});
+  /* people: name and one dot per camera that sees them now */
+  if(S.view.tag)for(const p of S.people){const q=project([p.x,poseData(p.pose).top*p.ht+.28,p.z]);if(!q)continue;const cs=(SEEN.get(p.id)||[]).filter(([,s])=>isSeen(s)).map(([c])=>c),nm=personName(p),no=cs.length?'':'안 보임';
+    font(600,12);octx.textAlign='left';const tw=octx.measureText(nm).width,nw=no?octx.measureText(no).width+6:cs.length*13+3,w=tw+nw+14,x=Math.round(q[0]-w/2),y=Math.round(q[1]);
+    octx.fillStyle='rgba(10,12,16,.88)';octx.fillRect(x,y-11,w,22);octx.strokeStyle=no?'#ff6b6b':'rgba(255,255,255,.35)';octx.lineWidth=1;octx.strokeRect(x+.5,y-10.5,w-1,21);octx.fillStyle='#fff';octx.fillText(nm,x+7,y+.5);
+    if(no){octx.fillStyle='#ff8d8d';octx.fillText(no,x+tw+12,y+.5)}else cs.forEach((c,i)=>{octx.beginPath();octx.arc(x+tw+16+i*13,y,4.5,0,Math.PI*2);octx.fillStyle=c.color;octx.fill()})}
+  const a=hlA();if(a>0&&findId(HL.it.id)&&HL.it.t==='obs'){const o=HL.it,q=project([o.x,o.h+.25,o.z]);if(q){const t=nameOf(o);octx.globalAlpha=a;font(700,13);octx.textAlign='center';const w=octx.measureText(t).width+16;octx.fillStyle='#ffc714';octx.fillRect(q[0]-w/2,q[1]-12,w,24);octx.fillStyle='#231a00';octx.fillText(t,q[0],q[1]+.5);octx.globalAlpha=1}}}
+function renderMain(){const a=hlA(),hl=a>0&&findId(HL.it.id)&&HL.it.t!=='zone'&&HL.it.t!=='cam'?HL.it:null,L=S.view.light;
+  R.flat({VP:EYE.VP,eye:EYE.e,lights:L?camRows():[],gain:1.5,amb:L?.42:1.15,sun:L?.14:.6,fog:null,hide:null,ceil:false,map:S.view.map?(L?.6:1):0,zones:true,fr:S.view.fr},false,hl,a,lineW()*DPR());drawOverlay()}
+let lastT=performance.now();
+function loop(now){const dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  if(playing&&AN&&AN.dyn.length){T0+=dt*pspeed;syncViews();drawMap(false);updTime()}
+  if(HL){need=true;if(hlA()<=0){HL=null;syncBlk()}}
+  if(need){const ms=now-lastDraw,busyNow=!!(playing||drag||cvDrag||HL);lastDraw=now;
+    if(busyNow&&ms<400){slowN=ms>45?slowN+1:Math.max(0,slowN-1);if(slowN>5&&QL>.4){QL*=.75;slowN=0}}
+    const q=busyNow?QL:1;if(q!==Q){Q=q;sizeAll()}
+    need=false;if(CV.open)renderCV();else renderMain()}
+  else if(Q<1&&!playing&&!drag&&!cvDrag&&now-lastDraw>160){Q=1;sizeAll();need=true}
+  if(playing)updCVFoot(false);requestAnimationFrame(loop)}
+
+/* ============ timeline chart: blind area each moment ============ */
+const chart=$('#chart'),cctx=chart.getContext('2d');
+function drawChart(){const tl=$('#tl');const has=AN&&AN.dyn.length>0;tl.hidden=!has;if(!has)return;
+  const w=chart.clientWidth,h=chart.clientHeight,dpr=Math.min(devicePixelRatio||1,2);if(!w)return;chart.width=w*dpr;chart.height=h*dpr;cctx.setTransform(dpr,0,0,dpr,0,0);cctx.clearRect(0,0,w,h);
+  const per=AN.per,mx=Math.max(...per.map(p=>p.blindA),.1),n=per.length,bw=w/n,top=14,bh=h-top-14,cur=sampleNow();
+  cctx.font='12px "IBM Plex Sans KR",sans-serif';cctx.fillStyle='#a6acb7';cctx.textBaseline='top';cctx.fillText('순간 사각지대 (최대 '+mx.toFixed(1)+'㎡)',0,0);
+  per.forEach((p,i)=>{const bh2=Math.max(1,p.blindA/mx*bh);cctx.fillStyle=i===cur?'#ffffff':'#ff6b6b';cctx.globalAlpha=i===cur?1:.75;cctx.fillRect(i*bw+.5,top+bh-bh2,Math.max(1,bw-1),bh2)});cctx.globalAlpha=1;
+  cctx.fillStyle='#a6acb7';cctx.textBaseline='bottom';const step=AN.W>30?10:AN.W>12?5:2;for(let t=0;t<=AN.W+1e-6;t+=step){const x=t/AN.W*w;cctx.textAlign=t===0?'left':t>=AN.W-.01?'right':'center';cctx.fillText(t+'초',x,h)}cctx.textAlign='left'}
+function updTime(){$('#tlTime').textContent=(((T0%AN.W)+AN.W)%AN.W).toFixed(1)+'초';drawChart();if(sel&&(sel.t==='cam'||sel.t==='person'))renderSelInfo()}
+const cw=$('#cw');let scrub=false;
+const scrubTo=e=>{if(!AN||!AN.W)return;const r=cw.getBoundingClientRect();T0=clamp((e.clientX-r.left)/r.width,0,.999)*AN.W;syncViews();drawMap(false);updTime()};
+cw.addEventListener('pointerdown',e=>{scrub=true;cw.setPointerCapture(e.pointerId);playing=false;$('#play').textContent='▶';scrubTo(e)});
+cw.addEventListener('pointermove',e=>{if(scrub)scrubTo(e)});cw.addEventListener('pointerup',()=>scrub=false);
+function togglePlay(){playing=!playing;$('#play').textContent=playing?'❚❚':'▶';$('#play').setAttribute('aria-label',playing?'일시정지':'재생')}
+$('#play').addEventListener('click',togglePlay);
+$('#tlSpd').addEventListener('click',()=>{pspeed=pspeed===1?2:pspeed===2?4:pspeed===4?.5:1;$('#tlSpd').textContent='×'+pspeed});
+
+/* ============ stats & lists ============ */
+const pct=v=>v==null?'–':(v*100).toFixed(1)+'%';
+/* prices: each camera type has an amount and its own currency; mixed totals are converted at fixed rates */
+const CUR={KRW:{n:'원화',sym:'₩',r:1},USD:{n:'미국 달러',sym:'$',r:1339.30},JPY:{n:'엔화',sym:'¥',r:8.2849},EUR:{n:'유로',sym:'€',r:1430.77},CNY:{n:'위안화',sym:'CN¥',r:199.52},GBP:{n:'파운드',sym:'£',r:1713.27}};
+const CK=Object.keys(CUR);
+const fmtM=(a,c)=>(CUR[c]||CUR.USD).sym+Math.round(a).toLocaleString('en-US');
+const curOf=k=>CUR[S.cur[k]]?S.cur[k]:'USD';
+const toKRW=(a,c)=>a*(CUR[c]||CUR.USD).r;
+const convR=(a,f,t)=>{const v=a*CUR[f].r/CUR[t].r,u=t==='KRW'?100:t==='JPY'?10:1;return Math.round(v/u)*u};
+const costKRW=cams=>cams.reduce((a,c)=>a+toKRW(+S.cost[c.type]||0,curOf(c.type)),0);
+function costInfo(cams){if(!cams.length)return {txt:fmtM(0,S.baseCur),html:fmtM(0,S.baseCur),est:false};const cs=[...new Set(cams.map(c=>curOf(c.type)))];
+  if(cs.length===1){const v=fmtM(cams.reduce((a,c)=>a+(+S.cost[c.type]||0),0),cs[0]);return {txt:v,html:v,est:false,cur:cs[0]}}
+  const v=fmtM(costKRW(cams)/CUR[S.baseCur].r,S.baseCur);return {txt:'추정치 '+v,html:'<small>추정치</small>'+v,est:true,curs:cs}}
+function showStats(){const p=AN.per[sampleNow()];
+  $('#kNow').textContent=pct(p.cov);$('#kAvg').textContent=pct(AN.avg);$('#kNever').textContent=AN.neverA.toFixed(1)+'㎡';
+  $('#kAvg').style.color=AN.avgW>=S.opt.goal/100?'var(--acc)':'var(--ink)';$('#kNever').style.color=AN.neverA>0?'var(--red)':'var(--acc)';
+  $('#kZone').textContent=(AN.zoneAvg!=null?'중요 구역 시간 평균 '+pct(AN.zoneAvg)+' · ':'')+'가장 나쁜 순간 '+pct(AN.worst);
+  {const ci=costInfo(S.cams);$('#kCost').innerHTML=ci.html;$('#kCostS').textContent=`카메라 ${S.cams.length}대 장비가`+(ci.est?` · ${ci.curs.join('·')} 섞여 ${S.baseCur}로 환산`:'')}
+  updOver();
+  const kinds={};S.cams.forEach(c=>kinds[c.type]=(kinds[c.type]||0)+1);
+  $('#stat').innerHTML=`감시 <b>${pct(p.cov)}</b> · 장비가 <b>${costInfo(S.cams).txt}</b> · 사각지대 <em>${p.blindA.toFixed(1)}㎡</em> · 중복 <span id="stOver">${OVER.a.toFixed(1)}㎡</span>${AN.dyn.length?` · 한 번도 안 보임 <em>${AN.neverA.toFixed(1)}㎡</em>`:''}${S.people.length?` · 사람 <span id="stPpl">${seenCount()}/${S.people.length}</span>명 보임`:''} · ${Object.entries(kinds).map(([k,n])=>TYPES[k].short+' '+n).join(', ')||'카메라 없음'} · ${DORI[S.opt.dori][0]} 기준`;
+  $('#tl').style.bottom=narrow()?`calc(var(--ph,46vh) + ${$('#stat').offsetHeight+14}px)`:($('#stat').offsetHeight+20)+'px';
+  const dyn=AN.dyn;
+  $('#ptzInfo').innerHTML=dyn.length?`PTZ ${dyn.length}대가 ${AN.W.toFixed(1)}초 주기로 돎. 한순간 감시율은 ${pct(AN.worst)}에서 ${pct(Math.max(...AN.per.map(q=>q.cov)))} 사이로 오르내림. 아래 그래프에서 초마다 생기는 사각지대를 볼 수 있음.`:'PTZ 카메라를 놓으면 머리가 도는 동안 초마다 생기는 사각지대를 분석하고, 다른 카메라가 그 빈 방향을 보도록 맞춰 줌.';
+  $('#runPhase').disabled=!dyn.some(c=>!c.lock);$('#runFill').disabled=!S.cams.length}
+function renderBlind(){const L=$('#blindList');
+  if(!COMPS.length){L.innerHTML='<p class="empty">'+(S.view.mapMode==='cycle'?'한 주기 동안 모든 곳이 한 번 이상 보임.':'지금 이 순간 사각지대 없음.')+'</p>';return}
+  L.innerHTML=COMPS.slice(0,8).map((c,i)=>`<button class="brow" type="button" data-b="${i}"><i>${i+1}</i><span>${c.zone?'중요 구역 포함':'일반 구역'} · (${c.x.toFixed(1)}, ${c.z.toFixed(1)})</span><span>${c.area.toFixed(1)}㎡</span></button>`).join('')+(COMPS.length>8?`<p class="note">외 ${COMPS.length-8}곳</p>`:'')}
+$('#blindList').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const c=COMPS[+b.dataset.b];view.t.set(c.x,0,c.z);view.r=clamp(Math.sqrt(c.area)*3+6,6,30);placeCam()});
+
+/* ============ selected item panel ============ */
+let FIELDS=[];
+function camFields(c){const T=TYPES[c.type],f=[['yaw',T.ptz&&c.pmode!=='fixed'?'순찰 중심 방향':'방향',-180,180,1,v=>Math.round(v)+'°'],['pitch','아래로 기울기',0,90,1,v=>Math.round(v)+'°'],['y','설치 높이',1,6,.1,v=>v.toFixed(1)+'m']];
+  if(c.type==='vari')f.push(['zoom','줌 (넓게 ↔ 멀리)',0,1,.01,()=>spec(c).h.toFixed(0)+'°']);
+  if(T.ptz)f.push(['zoom','광학 줌',1,30,.5,v=>'×'+v]);
+  if(T.ptz&&c.pmode==='swing')f.push(['sweep','순찰 범위',20,350,5,v=>Math.round(v)+'°']);
+  if(T.ptz&&c.pmode!=='fixed'){f.push(['speed','회전 속도',1,120,1,v=>Math.round(v)+'°/초']);f.push(['phase','출발 시점',0,Math.max(1,+cycleOf(c).toFixed(1)),.1,v=>v.toFixed(1)+'초'])}
+  f.push(['x','위치 X',-S.room.w/2,S.room.w/2,.1,v=>v.toFixed(1)],['z','위치 Z',-S.room.d/2,S.room.d/2,.1,v=>v.toFixed(1)]);return f}
+function itemFields(it){if(it.t==='cam')return camFields(it);
+  if(it.t==='person')return [...PF,['x','위치 X',-S.room.w/2,S.room.w/2,.1,v=>v.toFixed(1)],['z','위치 Z',-S.room.d/2,S.room.d/2,.1,v=>v.toFixed(1)]];
+  if(it.t==='obs')return [['w','가로',.1,12,.05,v=>v.toFixed(2)+'m'],['d','세로',.1,12,.05,v=>v.toFixed(2)+'m'],['h','높이',.3,3.2,.05,v=>v.toFixed(2)+'m'],['x','위치 X',-S.room.w/2,S.room.w/2,.1,v=>v.toFixed(1)],['z','위치 Z',-S.room.d/2,S.room.d/2,.1,v=>v.toFixed(1)]];
+  return [['w','가로',.5,12,.1,v=>v.toFixed(1)+'m'],['d','세로',.5,12,.1,v=>v.toFixed(1)+'m'],['wt','중요도 (배수)',1,5,1,v=>'×'+v],['x','위치 X',-S.room.w/2,S.room.w/2,.1,v=>v.toFixed(1)],['z','위치 Z',-S.room.d/2,S.room.d/2,.1,v=>v.toFixed(1)]]}
+const PF=[['ht','키',.8,2.1,.01,v=>Math.round(v*100)+'cm'],['yaw','보는 방향',-180,180,1,v=>Math.round(v)+'°']];
+const KINDS=['선반','칸막이','벽','기둥','차량','계산대'];
+function renderSel(){const B=$('#selBody');const it=sel;
+  if(!it){B.innerHTML='<p class="empty">화면에서 카메라, 장애물, 사람, 중요 구역을 눌러 고름. 고른 뒤 끌면 옮겨짐.</p>';return}
+  FIELDS=itemFields(it);let h='';
+  if(it.t==='cam'){const T=TYPES[it.type];
+    h+=`<h2><span class="dot" style="background:${esc(it.color)}"></span><span id="selTitle">${esc(camName(it))}</span> · ${esc(T.short)}</h2><p class="note" id="selInfo" style="margin-top:0"></p>${nameIn(it)}
+    <label class="lab" for="f-type" style="display:block">종류</label><select id="f-type">${TK.map(k=>`<option value="${k}"${k===it.type?' selected':''}>${esc(TYPES[k].name)}</option>`).join('')}</select>
+    <div class="colrow"><input type="color" id="f-color" value="${esc(it.color)}" aria-label="카메라 색"><button class="btn" type="button" id="colAll">이 색을 모든 카메라에</button></div>`;
+    if(T.ptz)h+=`<div class="lab">움직임</div><div class="seg" id="pmode">${[['fixed','고정'],['swing','좌우 왕복'],['spin','360° 회전']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${it.pmode===v}">${l}</button>`).join('')}</div>
+      ${it.pmode!=='fixed'?`<div class="seg" id="pdir"><button type="button" data-v="1" aria-pressed="${it.dir!==-1}">${it.pmode==='spin'?'시계 반대':'오른쪽부터'}</button><button type="button" data-v="-1" aria-pressed="${it.dir===-1}">${it.pmode==='spin'?'시계 방향':'왼쪽부터'}</button></div>`:''}`}
+  else h+=`<h2><span id="selTitle">${esc(nameOf(it))}</span></h2>${nameIn(it)}`;
+  if(it.t==='person')h+=`<div class="lab">자세</div><div class="seg" id="poseSeg">${PK.map(k=>`<button type="button" data-pose="${k}" aria-pressed="${it.pose===k}">${POSES[k].n}</button>`).join('')}</div>`;
+  if(it.t==='obs')h+=`<div class="lab">종류</div><div class="seg" id="kindSeg">${KINDS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${it.kind===k}">${k}</button>`).join('')}</div>`;
+  h+=FIELDS.map(([k,l,mn,mx,st])=>`<div class="row"><label for="f-${k}">${l}</label><output id="fv-${k}"></output><input type="range" id="f-${k}" data-f="${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
+  if(it.t==='cam')h+=`<label class="sw" for="f-lock">잠그기 (최적화 때 움직이지 않음)<input type="checkbox" id="f-lock"${it.lock?' checked':''}></label><div class="acts"><button class="btn" type="button" id="autoP">기울기 자동</button><button class="btn" type="button" id="rotL">↺ 45°</button><button class="btn" type="button" id="rotR">↻ 45°</button></div><div class="acts"><button class="btn" type="button" id="cvOpen">이 카메라 화면 보기</button></div>`;
+  if(it.t==='person')h+=`<div class="colrow"><input type="color" id="f-shirt" value="${esc(it.col)}" aria-label="옷 색"><span class="lab" style="margin:0">옷 색</span></div>
+    <div class="acts"><button class="btn" type="button" id="rotL">↺ 45°</button><button class="btn" type="button" id="rotR">↻ 45°</button><button class="btn" type="button" id="dup">복제</button></div>
+    <div class="lab">카메라별로 어떻게 보이는지 (누르면 그 카메라 화면)</div><div class="slist" id="seenList"></div>`;
+  if(it.t==='obs')h+=`<div class="acts"><button class="btn" type="button" id="rot90">90° 돌리기</button><button class="btn" type="button" id="dup">복제</button></div>`;
+  h+=`<div class="acts"><button class="btn danger" type="button" id="delSel">삭제</button></div>`;
+  B.innerHTML=h;seenHTML='';renderSelVals()}
+const nameIn=it=>`<label class="lab" for="f-name" style="display:block">이름</label><input class="tin" type="text" id="f-name" maxlength="20" autocomplete="off" placeholder="${esc(autoName(it))}" value="${esc(it.name||'')}">`;
+let seenHTML='',seenHold=false;
+function renderSeen(force){const el=$('#seenList');if(!el||!sel||sel.t!=='person'||(seenHold&&!force))return;
+  const h=(SEEN.get(sel.id)||[]).map(([c,s])=>`<button type="button" data-cid="${c.id}" class="${isSeen(s)?'':'off'}"><span class="dot" style="background:${esc(c.color)}"></span><b>${esc(camName(c))} · ${esc(TYPES[c.type].short)}</b><span>${seenTxt(s)}</span></button>`).join('')||'<p class="empty">카메라가 없음.</p>';
+  if(h!==seenHTML||!el.firstChild){seenHTML=h;el.innerHTML=h}}
+function renderSelInfo(){renderSeen();const el=$('#selInfo');if(!el||!sel||sel.t!=='cam')return;const sp=spec(sel),T=TYPES[sel.type],a=((sel._n||0)*(G?G.cell:0)).toFixed(1);
+  el.textContent=`${T.lens} · 화각 ${sp.h.toFixed(0)}°×${sp.v.toFixed(0)}° · ${DORI[S.opt.dori][0]} 거리 ${sp.R.toFixed(1)}m · ${isDyn(sel)?'지금 방향에서 ':''}${a}㎡를 봄`+(isDyn(sel)?` · 한 바퀴 ${cycleOf(sel).toFixed(1)}초`:'')}
+function renderSelVals(){const it=sel;if(!it)return;for(const [k,,,,,fmt] of FIELDS){const i=$('#f-'+k),o=$('#fv-'+k);if(!i)continue;i.value=it[k];o.textContent=fmt(+it[k])}renderSelInfo()}
+const selBody=$('#selBody');
+/* names: saved while typing, without rebuilding the panel under the cursor */
+const saveNow=()=>{store.set('cctv-planner-v1',JSON.parse(snap()));syncSceneUI()};
+selBody.addEventListener('focusin',e=>{if(e.target.id==='f-name')pushUndo()});
+selBody.addEventListener('pointerdown',e=>{if(e.target.closest('#seenList')){seenHold=true;setTimeout(()=>seenHold=false,1200)}});
+selBody.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))pushUndo()});
+selBody.addEventListener('keydown',e=>{if(e.target.matches('input[type=range]'))pushUndo()});
+selBody.addEventListener('input',e=>{const t=e.target;if(!sel)return;
+  if(t.dataset.f){sel[t.dataset.f]=+t.value;clampItem(sel);renderSelVals();scheduleCompute()}
+  if(t.id==='f-color'){if(S.colorMode){S.colorMode=null;store.set('cctv-colormode',{m:null,u:S.uniColor})}sel.color=t.value;$('#selBody .dot').style.background=t.value;syncViews();lastS=-1;drawMap(true)}
+  if(t.id==='f-name'){sel.name=t.value.trim();$('#selTitle').textContent=nameOf(sel);syncColorUI();if(CV.open){layoutCV();if(sel.t==='obs'||sel.t==='person')setHL(sel)}syncViews();saveNow()}
+  if(t.id==='f-shirt'){sel.col=t.value;need=true}
+  if(t.id==='f-lock'){pushUndo();sel.lock=t.checked}});
+selBody.addEventListener('change',e=>{const t=e.target;if(t.dataset.f){changed();if(['speed','sweep'].includes(t.dataset.f))renderSel()}
+  if(t.id==='f-color'||t.id==='f-shirt')changed();
+  if(t.id==='f-type'&&sel){pushUndo();const tp=t.value;sel.type=tp;sel.zoom=TYPES[tp].ptz?1:0;if(tp==='fish')sel.pitch=90;else sel.pitch=autoPitch(sel);changed();renderSel()}});
+selBody.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!sel)return;
+  if(b.dataset.k){pushUndo();sel.kind=b.dataset.k;if(b.dataset.k==='기둥'){sel.w=sel.d=.6;sel.h=3.2}else if(b.dataset.k==='벽'){sel.h=3.2;if(sel.w>sel.d)sel.d=.15;else sel.w=.15}else if(b.dataset.k==='차량'){sel.w=1.9;sel.d=4.6;sel.h=1.5}else if(b.dataset.k==='칸막이')sel.h=1.4;changed();return}
+  if(b.parentElement.id==='pmode'){pushUndo();sel.pmode=b.dataset.v;changed();renderSel();return}
+  if(b.parentElement.id==='pdir'){pushUndo();sel.dir=+b.dataset.v;changed();renderSel();return}
+  if(b.id==='colAll'){pushUndo();S.colorMode='uni';S.uniColor=sel.color;store.set('cctv-colormode',{m:'uni',u:S.uniColor});applyColorMode(true);changed();return}
+  if(b.dataset.pose){pushUndo();sel.pose=b.dataset.pose;changed();return}
+  if(b.dataset.cid){const c=findId(+b.dataset.cid),p=sel;if(c){CV.ppl=true;openCam(c);setHL(p)}return}
+  if(b.id==='delSel'){delSel();return}
+  if(b.id==='cvOpen'){openCam(sel);return}
+  pushUndo();
+  if(b.id==='autoP')sel.pitch=autoPitch(sel);
+  if(b.id==='rotL')sel.yaw=((sel.yaw+45+540)%360)-180;
+  if(b.id==='rotR')sel.yaw=((sel.yaw-45+540)%360)-180;
+  if(b.id==='rot90'){const t=sel.w;sel.w=sel.d;sel.d=t;clampItem(sel)}
+  if(b.id==='dup'){const n=Object.assign({},sel,{id:uid++,x:sel.x+.5,z:sel.z+.5,name:''});clampItem(n);(sel.t==='person'?S.people:S.obs).push(n);sel=n}
+  changed()});
+function delSel(){if(!sel)return;pushUndo();if(HL&&HL.it===sel)HL=null;for(const k of ['cams','obs','zones','people'])S[k]=S[k].filter(i=>i!==sel);sel=null;changed()}
+
+/* ============ colour tools ============ */
+const CMODE={uni:'카메라 색 통일',rnd:'전부 랜덤',rain:'무지개 고르게',rgb:'빛의 삼원색'};
+function setColorMode(m){pushUndo();S.colorMode=m;if(m==='uni')S.uniColor=$('#uniCol').value;store.set('cctv-colormode',{m:S.colorMode,u:S.uniColor});applyColorMode(true);changed();toast(CMODE[m]+' 적용됨')}
+function syncColorUI(){const m=S.colorMode;[['colUni','uni'],['colRnd','rnd'],['colRain','rain'],['colRGB','rgb']].forEach(([id,v])=>$('#'+id).setAttribute('aria-pressed',m===v));
+  if(m==='uni')$('#uniCol').value=S.uniColor;
+  $('#colNow').innerHTML=`<b>현재: ${m?CMODE[m]:'개별 지정'}</b>`+(S.cams.length?S.cams.map((c,i)=>`<button type="button" data-ci="${i}" style="background:${esc(c.color)}" aria-pressed="${sel===c}" aria-label="${esc(camName(c))} 색 ${esc(c.color)}" title="${esc(camName(c))}"></button>`).join(''):'<span>카메라 없음</span>')}
+$('#colUni').addEventListener('click',()=>setColorMode('uni'));
+$('#colRnd').addEventListener('click',()=>setColorMode('rnd'));
+$('#colRain').addEventListener('click',()=>setColorMode('rain'));
+$('#colRGB').addEventListener('click',()=>setColorMode('rgb'));
+$('#uniCol').addEventListener('change',()=>{if(S.colorMode==='uni')setColorMode('uni')});
+$('#colNow').addEventListener('click',e=>{const b=e.target.closest('[data-ci]');if(b)select(S.cams[+b.dataset.ci])});
+
+/* ============ catalog UI ============ */
+function renderLib(){
+  $('#dori').innerHTML=DORI.map((d,i)=>`<button type="button" data-v="${i}" aria-pressed="${S.opt.dori===i}">${d[0]}</button>`).join('');
+  const d=DORI[S.opt.dori];$('#doriNote').textContent=`${d[0]}: ${d[2]} 알아볼 수 있는 선명도 (1m에 ${d[1]}픽셀, IEC 62676-4). 카메라 거리는 이 기준으로 계산됨. 기준을 높이면 거리가 짧아짐.`;
+  $('#cards').innerHTML=TK.map(k=>{const T=TYPES[k],sp=spec({type:k,zoom:T.ptz?1:0}),c=curOf(k);
+    return `<div class="card"><div class="top"><h3>${esc(T.name)}</h3><span class="spec">${esc(T.lens)}</span></div>
+    <div class="spec">화각 <b>${T.zoom?T.hW+'–'+T.hT:Math.round(sp.h)}°</b>${T.ptz?' (줌 1배, 최대 30배)':''} · ${d[0]} 거리 <b>${sp.R.toFixed(1)}m</b>${T.ptz?' · 360° 회전':''}</div>
+    <div class="spec">${esc(T.note)}</div>
+    <div class="spec">미국 소매가 조사 범위 <b>$${T.pr}</b>${c!=='USD'?` (≈ ${T.pr.split('–').map(x=>fmtM(convR(+x.replace(/,/g,''),'USD',c),c)).join('–')})`:''} · 기준 모델 ${esc(T.pm)}</div>
+    <div class="foot"><button class="curb" type="button" data-curk="${k}" aria-expanded="${openCur===k}" aria-label="가격 화폐 바꾸기, 지금 ${c}">가격 ${c} ▾</button><input type="number" id="cost-${k}" data-cost="${k}" min="0" step="${c==='KRW'?1000:c==='JPY'?100:1}" value="${S.cost[k]}" aria-label="${esc(T.short)} 가격 (${c})"><button class="btn" type="button" data-place="${k}">놓기</button></div>
+    <div class="curlist" ${openCur===k?'':'hidden'}>${CK.map(c2=>`<button type="button" data-cur="${c2}" data-k="${k}" aria-pressed="${c2===c}"><span>${CUR[c2].n} (${c2})</span><b>${fmtM(c2===c?S.cost[k]:convR(S.cost[k],c,c2),c2)}</b></button>`).join('')}</div></div>`}).join('')}
+let openCur=null;
+function saveCost(){store.set('cctv-price',{cost:S.cost,cur:S.cur})}
+$('#dori').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.opt.dori=+b.dataset.v;syncOpt();renderLib();changed()});
+$('#cards').addEventListener('input',e=>{const k=e.target.dataset.cost;if(k){S.cost[k]=Math.max(0,+e.target.value||0);saveCost();showStats()}});
+$('#costReset').addEventListener('click',()=>{TK.forEach(k=>{S.cost[k]=TYPES[k].cost;S.cur[k]='USD'});saveCost();renderLib();showStats();toast('조사한 미국 소매가(USD)로 되돌림')});
+$('#cards').addEventListener('click',e=>{const cb=e.target.closest('[data-curk]');if(cb){const k=cb.dataset.curk;openCur=openCur===k?null:k;renderLib();return}
+  const b=e.target.closest('[data-cur]');if(b){const k=b.dataset.k,to=b.dataset.cur,from=curOf(k);if(to!==from){S.cost[k]=convR(+S.cost[k]||0,from,to);S.cur[k]=to;saveCost();toast(`${TYPES[k].short} 가격을 ${CUR[to].n}(${to})로 환산함`)}openCur=null;renderLib();showStats()}});
+/* exchange-rate basis */
+function renderRates(){$('#rtBody').innerHTML=`<p class="note" style="margin-top:0">기준: <b>2026년 12월 22일 오후 3시 30분 서울 외환시장 매매기준율</b>. 실시간 환율이 아닌 고정값이며, 가격 화폐를 바꿀 때와 화폐가 섞인 합계를 ‘추정치’로 환산할 때 쓰임.</p>
+  <table class="rtab"><tbody>${CK.filter(c=>c!=='KRW').map(c=>`<tr><td>${CUR[c].n} (${c})</td><td>${c==='JPY'?'100 JPY = ₩'+(CUR.JPY.r*100).toFixed(2):'1 '+c+' = ₩'+CUR[c].r.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`).join('')}</tbody></table>
+  <p class="note">원·달러, 엔, 유로, 위안: <a href="https://www.snmnews.com/news/articleView.html?idxno=579096">철강금속신문 12월 22일 매매기준율 기사</a> (원·달러 1,339.30원, 100엔 828.49원, 1유로 1,430.77원, 1위안 199.52원). 파운드: <a href="https://www.imf.org/external/np/fin/data/rms_mth.aspx?reporttype=rep">IMF 대표환율</a> 12월 22일 1파운드 = 1.27925달러에 원·달러 1,339.30원을 곱해 계산.</p>
+  <label class="lab" for="baseCur" style="display:block">화폐가 섞일 때 합계(추정치)를 보여 줄 화폐</label>
+  <select id="baseCur">${CK.map(c=>`<option value="${c}"${c===S.baseCur?' selected':''}>${CUR[c].n} (${c})</option>`).join('')}</select>
+  <label class="lab" for="allCur" style="display:block">모든 카메라 종류 가격을 한 화폐로 환산</label>
+  <div class="colrow"><select id="allCur" style="margin-top:0">${CK.map(c=>`<option value="${c}">${CUR[c].n} (${c})</option>`).join('')}</select><button class="btn" type="button" id="allCurBtn">전부 환산</button></div>`}
+function closeRates(){$('#rates').hidden=true}
+$('#rateBtn').addEventListener('click',()=>{renderRates();$('#rates').hidden=false});
+$('#rtClose').addEventListener('click',closeRates);
+$('#rates').addEventListener('click',e=>{if(e.target.id==='rates')closeRates();if(e.target.id==='allCurBtn'){const to=$('#allCur').value;TK.forEach(k=>{const f=curOf(k);if(f!==to){S.cost[k]=convR(+S.cost[k]||0,f,to);S.cur[k]=to}});saveCost();renderLib();showStats();toast(`모든 가격을 ${CUR[to].n}(${to})로 환산함`)}});
+$('#rates').addEventListener('change',e=>{if(e.target.id==='baseCur'){S.baseCur=e.target.value;store.set('cctv-basecur',S.baseCur);showStats()}});
+$('#rates').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeRates()}});
+$('#cards').addEventListener('click',e=>{const b=e.target.closest('[data-place]');if(!b)return;S.placeType=b.dataset.place;syncAddBtn();setTool('cam')});
+function syncAddBtn(){$('#addCamBtn').textContent='+ '+TYPES[S.placeType].short}
+
+/* ============ optimizer ============ */
+function mountPts(y){const o=S.opt,{w,d}=S.room,inset=.15,pts=[],step=Math.max(.9,(w+d)*2/70);
+  const hx=w/2-inset,hz=d/2-inset;
+  const side=(x0,z0,x1,z1,nx,nz)=>{const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(L/step));for(let i=1;i<n;i++)pts.push({x:x0+(x1-x0)*i/n,z:z0+(z1-z0)*i/n,nx,nz,k:'wall'})};
+  side(-hx,-hz,hx,-hz,0,1);side(hx,-hz,hx,hz,-1,0);side(hx,hz,-hx,hz,0,-1);side(-hx,hz,-hx,-hz,1,0);
+  for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]])pts.push({x:sx*hx,z:sz*hz,nx:-sx*.7071,nz:-sz*.7071,k:'corner'});
+  if(o.where==='both')for(const b of S.obs){if(b.h<y-.05)continue;const ex=b.w/2+inset,ez=b.d/2+inset;
+    if(b.w<1.2&&b.d<1.2){for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]])pts.push({x:b.x+sx*ex,z:b.z+sz*ez,nx:sx*.7071,nz:sz*.7071,k:'pillar'})}
+    else{const n=Math.max(1,Math.round(Math.max(b.w,b.d)/step));for(let i=0;i<=n;i++){const t=i/n-.5;if(b.w>=b.d)pts.push({x:b.x+t*b.w,z:b.z-ez,nx:0,nz:-1,k:'face'},{x:b.x+t*b.w,z:b.z+ez,nx:0,nz:1,k:'face'});else pts.push({x:b.x-ex,z:b.z+t*b.d,nx:-1,nz:0,k:'face'},{x:b.x+ex,z:b.z+t*b.d,nx:1,nz:0,k:'face'})}}}
+  const tall=S.obs.filter(b=>b.h>=y-.05),inObs=(x,z,m)=>tall.some(b=>Math.abs(x-b.x)<b.w/2+m&&Math.abs(z-b.z)<b.d/2+m),inRoom=(x,z)=>Math.abs(x)<w/2-.05&&Math.abs(z)<d/2-.05;
+  return {pts:pts.filter(p=>inRoom(p.x,p.z)&&!inObs(p.x,p.z,.05)),inObs,inRoom}}
+function genCands(types){const o=S.opt,y=o.mountH,{pts,inObs,inRoom}=mountPts(y),C=[];
+  const okDir=(p,a)=>{const fx=Math.sin(a*D2R),fz=Math.cos(a*D2R);return inRoom(p.x+fx*.8,p.z+fz*.8)&&inRoom(p.x+fx*1.6,p.z+fz*1.6)&&!inObs(p.x+fx*.8,p.z+fz*.8,0)};
+  const base=(type,p,yaw,extra)=>{const c=Object.assign({type,x:+p.x.toFixed(2),z:+p.z.toFixed(2),y,yaw:yaw>180?yaw-360:yaw,zoom:TYPES[type].ptz?1:0,pmode:'swing',sweep:180,speed:o.ptzSpeed,phase:0,dir:1},extra||{});c.pitch=autoPitch(c);return c};
+  for(const type of types){const T=TYPES[type];
+    if(T.model==='rect'&&!T.ptz){const zooms=T.zoom?[0,.55]:[0];for(const p of pts)for(let a=0;a<360;a+=30){if(!okDir(p,a))continue;for(const z of zooms)C.push(base(type,p,a,{zoom:z}))}}
+    else if(type==='pano'){for(const p of pts)if(p.k!=='pillar')C.push(base(type,p,yawTo(p.nx,p.nz)))}
+    else if(type==='fish'){const {w,d}=S.room,st=Math.max(1.6,Math.min(spec({type:'fish'}).R*.7,Math.max(w,d)/4));
+      for(let x=-w/2+st/2;x<w/2;x+=st)for(let z=-d/2+st/2;z<d/2;z+=st){if(inObs(x,z,.1))continue;C.push(base(type,{x,z},0,{pitch:90}));C[C.length-1].pitch=90}}
+    else if(T.ptz){for(const p of pts){const yaw=yawTo(p.nx,p.nz);if(p.k==='pillar')C.push(base(type,p,yaw,{pmode:'swing',sweep:270}));else C.push(base(type,p,yaw,{pmode:'swing',sweep:p.k==='corner'?90:180}))}}}
+  return C}
+let busy=false;const tick=()=>new Promise(r=>setTimeout(r,0));
+function setBusy(b){busy=b;['runK','runCost','runPhase','runFill'].forEach(id=>$('#'+id).disabled=b);if(!b)showStats()}
+async function optimize(mode){
+  if(busy)return;setBusy(true);const pr=$('#prog'),bar=pr.firstElementChild;pr.hidden=false;bar.style.width='0%';$('#ptzOut').textContent='';
+  const before=AN.avg,beforeCost=costInfo(S.cams).txt,o=S.opt,g=buildGrid(),types=o.pool==='mix'?TK:[o.pool];
+  const prevG=G;G=g;binCache=new Map();
+  const cands=genCands(types),locked=S.cams.filter(c=>c.lock);
+  const dynAll=[...locked.filter(isDyn),...cands.filter(isDyn)];
+  const Wn=dynAll.length?clamp(Math.max(...dynAll.map(cycleOf)),1,90):0,T=dynAll.length?16:1,dtO=Wn/T;
+  $('#optOut').textContent=`후보 ${cands.length}가지를 계산하는 중…`;
+  const memb=c=>{if(!isDyn(c))return {st:camCover(c,g,g.B)};const per=[],bins=new Map();for(let s=0;s<T;s++){const bn=binOf(yawAt(c,s*dtO));if(!bins.has(bn))bins.set(bn,camCover(c,g,g.B,bn*BIN));per.push(bins.get(bn))}return {per}};
+  const M=[];for(let i=0;i<cands.length;i++){M.push(memb(cands[i]));if(i%25===0){bar.style.width=(i/cands.length*70)+'%';await tick()}}
+  const N=g.N,cnt=new Uint16Array(N*T),u=new Uint16Array(N);for(let k=0;k<N;k++)if(g.valid[k])u[k]=T;
+  const add=(m,dd)=>{if(m.st){for(let q=0;q<m.st.length;q++){const k=m.st[q];for(let s=0;s<T;s++){const ix=k*T+s;if(dd>0){if(!cnt[ix])u[k]--;cnt[ix]++}else{cnt[ix]--;if(!cnt[ix])u[k]++}}}}
+    else m.per.forEach((cv,s)=>{for(let q=0;q<cv.length;q++){const k=cv[q],ix=k*T+s;if(dd>0){if(!cnt[ix])u[k]--;cnt[ix]++}else{cnt[ix]--;if(!cnt[ix])u[k]++}}})};
+  const gain=m=>{let v=0;if(m.st){for(let q=0;q<m.st.length;q++){const k=m.st[q];v+=g.wt[k]*u[k]}}else m.per.forEach((cv,s)=>{for(let q=0;q<cv.length;q++){const k=cv[q];if(!cnt[k*T+s])v+=g.wt[k]}});return v};
+  let tot=0;for(let k=0;k<N;k++)if(g.valid[k])tot+=g.wt[k]*T;
+  const covFrac=()=>{let v=0;for(let k=0;k<N;k++)if(g.valid[k])v+=g.wt[k]*(T-u[k]);return v/tot};
+  for(const c of locked)add(memb(c),1);
+  const chosen=[],goal=o.goal/100,cost=i=>Math.max(1,toKRW(+S.cost[cands[i].type]||0,curOf(cands[i].type))),byCost=mode==='cost';
+  const cap=byCost?40-locked.length:Math.max(0,o.K-locked.length);
+  while(chosen.length<cap){if(byCost&&covFrac()>=goal)break;let b=-1,bv=0;
+    for(let j=0;j<M.length;j++){if(chosen.includes(j))continue;const gv=gain(M[j]);if(gv<=0)continue;const sc=byCost?gv/cost(j):gv;if(sc>bv){bv=sc;b=j}}
+    if(b<0)break;chosen.push(b);add(M[b],1)}
+  bar.style.width='80%';await tick();
+  const t0=performance.now();
+  if(!byCost){let improved=true,pass=0;
+    while(improved&&performance.now()-t0<3000&&pass<8){improved=false;pass++;
+      for(let i=0;i<chosen.length;i++){const cur=chosen[i];add(M[cur],-1);let best=cur,bv=gain(M[cur]);
+        for(let j=0;j<M.length;j++){if(chosen.includes(j))continue;const gv=gain(M[j]);if(gv>bv+1e-6){bv=gv;best=j}}
+        chosen[i]=best;add(M[best],1);if(best!==cur)improved=true}
+      bar.style.width=(80+pass*2)+'%';await tick()}}
+  else{const order=chosen.map((j,i)=>i).sort((a,b)=>cost(chosen[b])-cost(chosen[a]));const drop=new Set();
+    for(const i of order){add(M[chosen[i]],-1);if(covFrac()>=goal)drop.add(i);else add(M[chosen[i]],1)}
+    for(let i=chosen.length-1;i>=0;i--)if(drop.has(i))chosen.splice(i,1)}
+  G=prevG;pushUndo();colorN=locked.length;
+  S.cams=[...locked,...chosen.map(j=>Object.assign(mkCam(cands[j].type,0,0,0),cands[j],{id:uid++,color:nextColor(),lock:false}))];
+  sel=null;changed();
+  let phaseMsg='';if(AN.dyn.length){const r=await phaseOpt(true);if(r)phaseMsg=` · PTZ 타이밍도 맞춤`}
+  bar.style.width='100%';
+  const kinds={};S.cams.forEach(c=>kinds[c.type]=(kinds[c.type]||0)+1);const mix=Object.entries(kinds).map(([k,n])=>TYPES[k].short+' '+n+'대').join(', ');
+  const reached=AN.avgW>=goal-1e-9;
+  $('#optOut').innerHTML=byCost
+    ?`${reached?'목표 달성':'목표에 가장 가까운 배치'}: <b>${esc(mix)}</b><br>시간 평균 감시율 <b>${pct(AN.avg)}</b> · 장비가 <b>${costInfo(S.cams).txt}</b> (이전 ${beforeCost})${phaseMsg}${reached?'':'<br><span class="note">이 조건으로는 가려진 곳이 남음. 설치 위치나 식별 기준을 바꿔 볼 것.</span>'}`
+    :`<b>${esc(mix)}</b><br>시간 평균 감시율 <b>${pct(AN.avg)}</b> (이전 ${pct(before)}) · 장비가 ${costInfo(S.cams).txt}${phaseMsg}`;
+  setTimeout(()=>pr.hidden=true,600);setBusy(false)}
+$('#runK').addEventListener('click',()=>optimize('K'));
+$('#runCost').addEventListener('click',()=>optimize('cost'));
+
+/* PTZ timing: shift each rotating camera's start time and direction so that, moment to moment, the cameras look in different directions */
+async function phaseOpt(quiet){
+  const dyn=AN.dyn.filter(c=>!c.lock);if(!dyn.length)return null;
+  const all=AN.dyn,nS=AN.nS,dt=AN.dt,scnt=AN.scnt,stamp=new Int32Array(G.N);let tag=0;
+  const evalAll=()=>{let tot=0,worst=Infinity;for(let s=0;s<nS;s++){tag++;let v=0;for(const c of all){const cov=binCov(c,binOf(yawAt(c,s*dt)));for(let q=0;q<cov.length;q++){const k=cov[q];if(!scnt[k]&&stamp[k]!==tag){stamp[k]=tag;v+=G.wt[k]}}}tot+=v;if(v<worst)worst=v}return tot+worst*nS*.25};
+  const b0={avg:AN.avg,worst:AN.worst};let best=evalAll();
+  for(let round=0;round<2;round++)for(const c of dyn){const cyc=cycleOf(c);let bp=c.phase,bd=c.dir;
+    for(const d of [1,-1])for(let i=0;i<16;i++){c.phase=+(i*cyc/16).toFixed(2);c.dir=d;const v=evalAll();if(v>best+1e-6){best=v;bp=c.phase;bd=d}}
+    c.phase=bp;c.dir=bd;await tick()}
+  changed();const same=Math.abs(AN.avg-b0.avg)<5e-4&&Math.abs(AN.worst-b0.worst)<5e-4;const msg=same?'지금 출발 시점과 방향이 이미 가장 잘 엇갈려 있음. 더 줄이려면 고정 카메라로 메우거나 PTZ 위치를 바꿀 것.':`가장 나쁜 순간 ${pct(b0.worst)} → <b>${pct(AN.worst)}</b>, 시간 평균 ${pct(b0.avg)} → <b>${pct(AN.avg)}</b>. 한 대가 다른 쪽을 보는 동안 다른 PTZ가 그 빈 방향을 보도록 출발 시점과 회전 방향을 엇갈리게 맞춤. 그래프의 빨간 막대가 고르게 낮아졌는지 확인할 것.`;
+  if(!quiet)$('#ptzOut').innerHTML=msg;return msg}
+$('#runPhase').addEventListener('click',async()=>{if(busy)return;pushUndo();setBusy(true);$('#ptzOut').textContent='타이밍을 맞추는 중…';await tick();await phaseOpt(false);setBusy(false)});
+$('#runFill').addEventListener('click',async()=>{if(busy)return;setBusy(true);$('#ptzOut').textContent='빈틈을 찾는 중…';await tick();
+  const type=S.opt.fill,cands=genCands([type]),fr=AN.frac;let best=null,bv=0;
+  for(let i=0;i<cands.length;i++){const cov=camCover(cands[i],G,G.B);let v=0;for(let q=0;q<cov.length;q++){const k=cov[q];v+=G.wt[k]*(1-fr[k])}if(v>bv){bv=v;best=cands[i]}if(i%40===0)await tick()}
+  if(!best){$('#ptzOut').textContent='더 메울 수 있는 곳 없음.';setBusy(false);return}
+  const b={avg:AN.avg,never:AN.neverA};pushUndo();const c=Object.assign(mkCam(type,0,0,0),best,{id:uid++,color:nextColor(),lock:false});S.cams.push(c);sel=c;changed();
+  $('#ptzOut').innerHTML=`${TYPES[type].short} 1대를 (${c.x.toFixed(1)}, ${c.z.toFixed(1)})에 설치함. 시간 평균 ${pct(b.avg)} → <b>${pct(AN.avg)}</b>, 한 번도 안 보이는 곳 ${b.never.toFixed(1)}㎡ → <b>${AN.neverA.toFixed(1)}㎡</b>`;setBusy(false)});
+
+/* ============ option & scene UI ============ */
+const OFMT={K:v=>v+'대',mountH:v=>v.toFixed(1)+'m',goal:v=>v+'%',ptzSpeed:v=>v+'°/초'};
+$('#o-pool').innerHTML='<option value="mix">혼합: 모든 종류에서 자동 선택</option>'+TK.map(k=>`<option value="${k}">${esc(TYPES[k].name)}만</option>`).join('');
+$('#o-fill').innerHTML=TK.filter(k=>!TYPES[k].ptz).map(k=>`<option value="${k}">${esc(TYPES[k].name)}</option>`).join('');
+function syncOpt(){for(const k in OFMT){$('#o-'+k).value=S.opt[k];$('#v-'+k).textContent=OFMT[k](+S.opt[k])}$('#o-pool').value=S.opt.pool;$('#o-fill').value=S.opt.fill;
+  $$('#tH button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.v-S.targetH)<.01));$$('#where button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.opt.where));
+  $$('#mapMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.view.mapMode));store.set('cctv-opt',S.opt)}
+$$('[data-o]').forEach(i=>i.addEventListener('input',()=>{S.opt[i.dataset.o]=+i.value;syncOpt();if(i.dataset.o==='goal')showStats()}));
+$('#o-pool').addEventListener('change',e=>{S.opt.pool=e.target.value;syncOpt()});
+$('#o-fill').addEventListener('change',e=>{S.opt.fill=e.target.value;syncOpt()});
+$('#tH').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pushUndo();S.targetH=+b.dataset.v;syncOpt();changed()});
+$('#where').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.opt.where=b.dataset.v;syncOpt()});
+$('#mapMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.view.mapMode=b.dataset.v;store.set('cctv-view',S.view);syncOpt();drawMap(true)});
+function syncSceneUI(){$('#r-w').value=S.room.w;$('#v-w').textContent=S.room.w+'m';$('#r-d').value=S.room.d;$('#v-d').textContent=S.room.d+'m';
+  $('#s-light').checked=S.view.light;$('#s-map').checked=S.view.map;$('#s-fr').checked=S.view.fr;syncTag();syncLw();$('#undoBtn').disabled=!undo.length;$('#redoBtn').disabled=!redo.length}
+for(const k of ['w','d']){const i=$('#r-'+k);i.addEventListener('pointerdown',pushUndo);i.addEventListener('input',()=>{S.room[k]=+i.value;$('#v-'+k).textContent=i.value+'m';[...S.cams,...S.obs,...S.zones,...S.people].forEach(clampItem);scheduleCompute()});i.addEventListener('change',()=>{changed(true);fitView()})}
+for(const [id,k] of [['s-light','light'],['s-map','map'],['s-fr','fr'],['s-tag','tag']])$('#'+id).addEventListener('change',e=>{S.view[k]=e.target.checked;store.set('cctv-view',S.view);syncTag();drawMap(true);syncViews()});
+$('#presets').innerHTML=PRESETS.map((p,i)=>`<button class="preset" type="button" data-p="${i}"><b>${p.name}</b><span>${p.desc}</span></button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pushUndo();PRESETS[+b.dataset.p].make();applyColorMode(true);sel=null;T0=0;syncOpt();changed(true);fitView();$('#optOut').textContent='';$('#ptzOut').textContent=''});
+$('#undoBtn').addEventListener('click',doUndo);$('#redoBtn').addEventListener('click',doRedo);
+$('#clrCams').addEventListener('click',()=>{pushUndo();S.cams=[];sel=null;changed()});
+$('#vFit').addEventListener('click',()=>fitView());$('#vTop').addEventListener('click',()=>fitView(true));
+$$('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+function showTab(t){$$('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===t))}
+$$('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
+/* mobile bottom sheet: drag the handle between folded, half and full screen */
+let sheet='half';
+function setSheet(st,save){sheet=st;panel.style.height='';panel.classList.toggle('min',st==='min');panel.classList.toggle('full',st==='full');
+  $('#minBtn').textContent=st==='min'?'펼치기':'접기';$('#fullBtn').textContent=st==='full'?'반만 보기':'전체 화면';if(save!==false)store.set('cctv-sheet',st);setTimeout(resize,250)}
+$('#minBtn').addEventListener('click',()=>setSheet(sheet==='min'?'half':'min'));
+$('#fullBtn').addEventListener('click',()=>setSheet(sheet==='full'?'half':'full'));
+const phead=$('#phead');let sd=null;
+phead.addEventListener('pointerdown',e=>{if(!narrow()||e.target.closest('button'))return;phead.setPointerCapture(e.pointerId);sd={y:e.clientY,h:panel.offsetHeight,t:performance.now(),moved:false}});
+phead.addEventListener('pointermove',e=>{if(!sd)return;const dy=e.clientY-sd.y;if(!sd.moved&&Math.abs(dy)<6)return;
+  if(!sd.moved){sd.moved=true;panel.style.height=sd.h+'px';panel.classList.add('drag');panel.classList.remove('min','full')}
+  panel.style.height=clamp(sd.h-dy,58,innerHeight-6)+'px'});
+const sheetUp=e=>{if(!sd)return;const d=sd;sd=null;panel.classList.remove('drag');
+  if(!d.moved){setSheet(sheet==='min'?'half':sheet==='half'?'full':'half');return}
+  const h=panel.offsetHeight,v=(e.clientY-d.y)/Math.max(1,performance.now()-d.t),stops=[['min',58],['half',innerHeight*.46],['full',innerHeight-6]];
+  let i=stops.reduce((bi,s,j)=>Math.abs(s[1]-h)<Math.abs(stops[bi][1]-h)?j:bi,0);
+  if(v<-.6)i=Math.min(2,stops.findIndex(s=>s[1]>h)<0?2:stops.findIndex(s=>s[1]>h));else if(v>.6){let k=-1;stops.forEach((s,j)=>{if(s[1]<h)k=j});i=Math.max(0,k)}
+  setSheet(stops[i][0])};
+phead.addEventListener('pointerup',sheetUp);phead.addEventListener('pointercancel',sheetUp);
+addEventListener('keydown',e=>{if(e.target.matches('input[type=text],input[type=number],textarea,select'))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(mod&&k==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return}if(mod&&k==='y'){e.preventDefault();doRedo();return}
+  if(e.target.matches('input'))return;
+  if(k===' '&&AN&&AN.dyn.length&&!e.target.matches('button')){e.preventDefault();togglePlay();return}
+  if((k==='delete'||k==='backspace')&&sel){e.preventDefault();delSel()}
+  if(CV.open&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();cvStep(e.key==='ArrowLeft'?-1:1);return}
+  if(k==='escape'){if(!$('#rates').hidden){closeRates();return}if(!$('#gloss').hidden){closeGloss();return}if(CV.open){closeCV();return}setTool('select');select(null)}
+  if(sel&&(sel.t==='cam'||sel.t==='person')&&(k==='q'||k==='e')){pushUndo();sel.yaw=((sel.yaw+(k==='q'?15:-15)+540)%360)-180;changed()}});
+
+/* ============ glossary ============ */
+const TDESC={turret:'볼 모양 렌즈를 받침에 얹은 형태(아이볼). 실내 천장·벽에 가장 흔하고, 볼 소켓이라 설치 뒤 방향을 맞추기 쉬움. 이 도구 기준 4MP·2.8mm·수평 103°.',
+  dome:'반구 덮개 안에 렌즈가 든 형태. 어디를 보는지 잘 안 보이고 부수기 어려워 매장·사무실 천장에 많이 씀. 4MP·2.8mm·수평 101°.',
+  bullet:'원통형으로 길쭉한 형태. 눈에 잘 띄어 경고 효과가 있고, 화각이 조금 좁은 대신 멀리 봄. 복도·출입로·건물 외곽용. 4MP·3.6mm·수평 80°.',
+  vari:'설치한 뒤에도 렌즈를 움직여 화각을 넓게(97°) 또는 좁게(31°) 바꿀 수 있는 고정 카메라. 좁힐수록 멀리 알아봄. 선택 항목의 ‘줌’ 슬라이더나 카메라 화면에서 휠로 조절함.',
+  pano:'렌즈 두 개의 영상을 이어 붙여 앞쪽 180°를 한 화면으로 보는 카메라. 벽 한 곳에서 방 앞쪽 전체를 봄. 2×4MP.',
+  fish:'어안 렌즈 하나로 아래쪽 반구 전체(360°)를 보는 카메라. 천장 가운데 한 대로 방 전체를 볼 수 있지만, 멀어질수록 픽셀이 적어 흐려짐. 12MP·1.85mm.',
+  ptz:'Pan(좌우 회전)·Tilt(상하)·Zoom(줌)이 되는 카메라. 머리가 돌며 순찰하고 30배까지 당겨 볼 수 있지만, 한순간에는 한 방향만 봄. 그래서 돌고 있는 동안 반대쪽은 사각지대가 됨.'};
+const GL=[
+ ['화면 조작',[
+  ['select','선택·이동','카메라·장애물·사람·중요 구역을 눌러 고르고, 끌어서 옮김. 카메라를 한 번 누르면(끌지 않고) 그 카메라가 찍는 화면이 크게 열림.'],
+  ['addcam','+ 카메라 (+ 터렛 등)','누른 뒤 바닥을 누르면 그 자리에 카메라를 설치함. 버튼 이름은 지금 놓을 종류임. 종류는 ‘카메라’ 탭의 놓기 버튼으로 바꿈.'],
+  ['addobs','+ 장애물','선반·벽·기둥·차량처럼 시야를 가리는 물체를 놓음. 크기·높이·종류는 선택 항목 탭에서 바꿈.'],
+  ['addperson','+ 사람','누른 뒤 바닥을 누르면 그 자리에 사람을 세움. 키(80~210cm), 자세, 보는 방향, 옷 색을 선택 항목 탭에서 바꿈. 사람은 확인용이라 감시율·사각지대 계산과 다른 사람의 시야를 가리는 데에는 영향을 주지 않음.'],
+  ['pose','자세','서기, 걷기, 손 들기, 의자에 앉기, 쪼그려 앉기, 허리 숙이기, 누움(쓰러짐) 가운데 고름. 선반 뒤에 쪼그려 앉은 사람이나 쓰러진 사람도 보이는지 확인할 때 씀.'],
+  ['ptag','사람 머리 위 이름표','색 점은 지금 그 사람을 보는 카메라의 색. 고른 식별 기준을 만족하면서 몸이 10% 이상 보여야 점이 붙음. 아무 카메라에도 안 보이면 빨간 테두리와 ‘안 보임’으로 표시함.'],
+  ['seen','카메라별로 어떻게 보이는지','사람을 고르면 카메라마다 몸의 몇 %가 보이는지, 무엇에 가리는지, 거리, 식별 단계(탐지·관찰·인식·식별), 얼굴·옆모습·뒷모습이 나옴. 누르면 그 카메라 화면이 열리고 그 사람이 윤곽선으로 표시됨.'],
+  ['name','이름','카메라·장애물·사람·중요 구역의 이름. 선택 항목 탭 맨 위 칸에서 바꿈. 비워 두면 ‘기둥 3’처럼 종류와 번호로 자동으로 붙음. 카메라 화면의 가림 목록에도 같은 이름이 나옴.'],
+  ['addzone','+ 중요 구역','출입구·계산대처럼 꼭 보여야 하는 곳. 최적화할 때 기본 3배 무게로 계산함.'],
+  ['fit','전체 보기 · 위에서 보기','공간 전체가 보이게 시점을 되돌리거나, 평면도처럼 바로 위에서 내려다봄.'],
+  ['camview','카메라 화면','고른 카메라가 실제로 찍는 장면을 크게 보여 줌. 화면을 끌면 카메라 방향과 기울기가 바뀌고, 바리포컬·PTZ는 휠로 줌함. 아래에 시야를 가리는 장애물과 가려진 면적이 나옴.'],
+  ['cvppl','사람 위치 표시','카메라 화면에서 사람을 윤곽선으로 표시함. 청록은 보이는 부분, 분홍으로 채운 부분은 사물에 가려진 부분. 완전히 가려져도 어디에 있는지 분홍 실루엣으로 보임.'],
+  ['cvtag','이름표','사람 머리 위 이름표를 켜고 끔. 이름표가 뒤쪽 사람을 가릴 때 끔. 카메라 화면 위쪽 체크박스와 장면 탭의 보기에서 바꾸며, 두 곳이 함께 바뀜. 꺼도 윤곽선은 그대로 나오고, 목록에서 누른 사람·사물의 노란 이름표는 몇 초 동안 나옴.'],
+  ['lw','윤곽선 두께','사람 윤곽선과 사물 강조선의 두께(1~6px). 카메라 화면 맨 아래와 카메라 탭 맨 아래의 작은 슬라이더로 바꾸며, 두 곳이 함께 바뀜.'],
+  ['cvceil','천장','카메라 화면에서 천장을 켜고 끔. 천장 높이는 3.2m이고, 카메라를 더 높이 달면 그 위로 올라감. 감시율 계산에는 영향이 없음.'],
+  ['cvpick','가림 목록 (기둥 3 · 4.2㎡ 가림)','누르면 그 사물이 카메라 화면에서 노란 윤곽선과 이름표로 표시되고, 몇 초 뒤 흐려지며 사라짐.'],
+  ['cvbtn','지도 겹치기 · 거리 밖 어둡게','카메라 화면 위에 감시 지도를 겹쳐 보거나, 식별 기준 거리 너머를 어둡게 해서 찍혀도 알아볼 수 없는 곳을 구분함.'],
+  ['nav','돌려 보기 · 이동 · 확대','왼쪽 드래그: 돌려 보기 · 오른쪽 드래그 또는 Shift+드래그: 이동 · 휠 또는 두 손가락: 확대/축소.']]],
+ ['카메라 종류',Object.keys(TYPES).map(k=>['t-'+k,TYPES[k].name,TDESC[k]])],
+ ['카메라 사양',[
+  ['fov','화각','카메라가 한 번에 담는 각도. 수평 화각이 103°면 앞쪽 103° 부채꼴을 봄. 넓을수록 많이 담지만 멀리 있는 것은 작게 찍힘.'],
+  ['mm','렌즈 초점거리 (mm)','2.8mm처럼 숫자가 작을수록 화각이 넓고, 12mm처럼 클수록 좁고 멀리 봄.'],
+  ['mp','해상도 (MP)','화면을 이루는 픽셀 수. 4MP는 약 2688×1520. 픽셀이 많을수록 같은 화각에서 더 멀리 알아봄.'],
+  ['zoom','광학 줌','렌즈를 움직여 화각을 좁히는 기능. PTZ 30배 줌이면 화각이 60°에서 약 2°까지 좁아지고 그만큼 멀리 봄.'],
+  ['dori','DORI (탐지·관찰·인식·식별)','국제 표준 IEC 62676-4의 선명도 단계. 1m 폭에 들어가는 픽셀 수가 탐지 25, 관찰 62.5, 인식 125, 식별 250 이상이어야 함. 기준이 높을수록 카메라가 쓸모 있게 보는 거리가 짧아짐.'],
+  ['range','유효 거리 (탐지·관찰·인식·식별 거리)','고른 DORI 기준을 만족하는 가장 먼 거리. 해상도와 화각으로 계산함. 이보다 먼 곳은 찍혀도 알아볼 수 없다고 보고 사각지대로 침.']]],
+ ['분석',[
+  ['blind','사각지대','어떤 카메라에도 유효 거리 안에서 보이지 않는 곳. 지도에 빨간 빗금으로 칠하고 번호와 면적(㎡)을 붙임. 목록을 누르면 그곳으로 이동함.'],
+  ['targetH','감시 높이','이 높이의 점이 보이는지로 계산함. 바닥: 쓰러진 사람·떨어진 물건, 몸통 1m: 사람이 있는지, 얼굴 1.6m: 얼굴이 찍히는지.'],
+  ['covnow','감시','이 순간 보이는 면적 비율. PTZ가 돌면 순간마다 달라짐.'],
+  ['over','중복 구역','두 대 이상의 카메라가 동시에 보는 면적(이 순간 기준)과, 감시되는 면적 가운데 그 비율. 지도에서 색이 하얗게 섞인 곳. 너무 크면 카메라가 같은 곳을 겹쳐 보는 낭비일 수 있고, 중요 구역이라면 이중 감시로 유리함.'],
+  ['costtile','카메라 장비가 · 추정치','배치된 카메라 가격의 합계. 모든 카메라 종류의 가격 화폐가 같으면 그 화폐로 정확히 더함. 두 가지 이상 섞이면 환율 기준표로 환산해 ‘추정치’로 표시함.'],
+  ['covavg','시간 평균','PTZ 한 주기 동안의 평균 감시율. 고정 카메라만 있으면 지금 감시와 같음.'],
+  ['never','한 번도 안 보임','PTZ가 다 돌아도 끝내 보이지 않는 면적.'],
+  ['occl','가려짐','카메라 시야 안이지만 장애물 뒤라서 못 보는 곳. 카메라 화면 아래에 무엇이 얼마나 가리는지 나옴.'],
+  ['curb','가격 화폐 (가격 USD ▾)','카메라 종류 카드의 ‘가격 USD ▾’를 누르면 원·달러·엔·유로·위안·파운드 목록이 펼쳐지고, 각 화폐로 환산한 금액이 보임. 하나를 누르면 그 종류의 가격이 그 화폐로 환산되어 저장됨. 이후 숫자를 직접 고치면 그 화폐 기준 금액이 됨.'],
+  ['rate','환율 기준','카메라 종류 제목 옆 ‘환율 기준’ 버튼. 2026년 12월 22일 15:30 서울 외환시장 매매기준율(원·달러 1,339.30원, 100엔 828.49원, 1유로 1,430.77원, 1위안 199.52원)과 IMF 대표환율로 계산한 파운드(약 1,713.27원)를 씀. 실시간 환율이 아닌 고정값. 섞인 합계를 보여 줄 화폐와 전체 환산도 여기서 정함.'],
+  ['cost','가격 · 장비가','카메라 1대의 미국 온라인 소매가(2026년 12월 조사, 같은 브랜드 Uniview 기준 중간값). 설치비·녹화기·케이블은 제외. 카메라 탭에서 실제 견적으로 바꿀 수 있음.'],
+  ['lock','잠그기','최적화를 돌려도 이 카메라는 자리와 방향을 그대로 둠.'],
+  ['yaw','방향 · 아래로 기울기 · 설치 높이','방향은 바라보는 수평 각도, 기울기는 아래로 숙인 정도(90°면 바로 아래), 높이는 바닥에서 카메라까지.'],
+  ['auto','기울기 자동','유효 거리와 설치 높이에 맞춰, 시야 가운데가 적당한 거리의 감시 높이에 오도록 기울기를 맞춤.']]],
+ ['최적화',[
+  ['pool','사용할 카메라 (혼합)','혼합이면 모든 종류에서 자동으로 골라 섞고, 한 종류를 고르면 그 종류만 씀.'],
+  ['K','카메라 대수','‘대수에 맞춰 최적화’가 놓을 카메라 수. 잠근 카메라도 이 수에 포함됨.'],
+  ['mountH','설치 높이 (조건)','새로 놓는 카메라를 달 높이. 기둥·칸막이는 이 높이보다 높아야 달 수 있음.'],
+  ['ptzSpeed','PTZ 순찰 속도','최적화로 새로 놓는 PTZ의 회전 속도(초당 각도). 실제 제품은 수동 0.1~350°/초 정도임.'],
+  ['where','설치할 수 있는 곳','벽에만 달지, 천장 높이까지 닿는 기둥·칸막이에도 달지.'],
+  ['runK','대수에 맞춰 최적화','정한 대수로 감시율(시간 평균)이 가장 높은 자리·방향·종류를 찾음.'],
+  ['runCost','목표를 가장 싸게 채우기','목표 감시율을 넘는 조합 중 카메라 장비가(USD 합계)가 가장 낮은 것을 찾음.'],
+  ['goal','목표 감시율','비용 기준 최적화와 ‘시간 평균’ 숫자 색(목표 이상이면 민트)에 쓰임.']]],
+ ['회전 카메라 (PTZ)',[
+  ['ptzmove','고정 · 좌우 왕복 · 360° 회전','PTZ의 움직임. 왕복은 순찰 범위만큼 좌우로 오가고, 360° 회전은 계속 돎.'],
+  ['sweep','순찰 범위 · 회전 속도 · 출발 시점','순찰 범위는 오가는 각도, 회전 속도는 초당 각도, 출발 시점은 주기 안에서 몇 초 지난 자세로 시작할지임.'],
+  ['phase','회전 타이밍 맞추기','PTZ끼리 출발 시점과 회전 방향을 엇갈리게 맞춰, 한 대가 다른 쪽을 볼 때 다른 대가 그 빈 방향을 보게 함.'],
+  ['fill','고정 카메라 1대로 메우기','PTZ가 자주 놓치는 곳을 가장 많이 덮는 자리에 고정 카메라 1대를 설치함.'],
+  ['timeline','순간 사각지대 그래프 · ▶ · ×1','PTZ가 도는 동안 순간마다 생기는 사각지대 면적. ▶로 재생, 막대를 누르면 그 순간으로 이동. ×1은 재생 속도임.'],
+  ['mapmode','지금 이 순간 · 한 주기 전체','지도를 이 순간 기준으로 볼지, 한 주기 전체로 볼지. 한 주기 전체에서 주황은 가끔만 보이는 곳임.']]],
+ ['보기·색',[
+  ['light','빛으로 보기','카메라를 조명처럼 켜서 시야를 빛으로, 가려진 곳을 그림자로 보여 줌.'],
+  ['map','감시 지도','감시 높이 평면에 카메라 색(보임)과 빨간 빗금(사각)을 칠함. 여러 대가 겹치면 빛처럼 색이 더해져 하얗게 됨.'],
+  ['frust','카메라 시야 윤곽','각 카메라가 보는 범위를 반투명 뿔 모양으로 그림.'],
+  ['colmode','현재 색 표시','지금 적용 중인 색 방식의 버튼이 민트색으로 눌린 상태로 표시되고, 아래에 ‘현재: 전부 랜덤’처럼 이름과 카메라별 색 점이 나옴. 점을 누르면 그 카메라를 고름. 카메라 하나의 색을 직접 바꾸면 ‘개별 지정’이 됨. 새로 놓는 카메라도 지금 방식을 따름.'],
+  ['colors','카메라 색 통일 · 전부 랜덤 · 무지개 고르게 · 빛의 삼원색','모든 카메라 색을 한 번에 바꿈. 삼원색(빨강·초록·파랑)은 셋이 겹치면 하얗게 보여 겹침이 잘 드러남.']]]
+];
+const GLTIP=['',[
+  ['tip-stats','현황 (최적화 탭 맨 위)','감시: 이 순간 보이는 면적 비율. 시간 평균: PTZ 한 주기 동안의 평균 감시율. 한 번도 안 보임: PTZ가 다 돌아도 끝내 안 보이는 면적. 중복 구역: 두 대 이상이 동시에 보는 면적과 감시 면적 대비 비율. 카메라 장비가: 배치된 카메라 가격 합계(화폐가 섞이면 ‘추정치’). 아래 줄: 중요 구역 시간 평균과 가장 나쁜 순간의 감시율.'],
+  ['tip-cond','조건','사용할 카메라(혼합 또는 한 종류), 카메라 대수, 설치 높이, PTZ 순찰 속도, 감시 높이, 설치할 수 있는 곳을 정함. 감시 높이는 바로 반영되고, 나머지는 최적화를 돌릴 때 쓰임.'],
+  ['tip-find','배치 찾기','대수에 맞춰 최적화: 정한 대수로 감시율이 가장 높은 자리·방향·종류를 찾음. 목표를 가장 싸게 채우기: 목표 감시율을 넘는 조합 중 장비가가 가장 낮은 것을 찾음(화폐가 다르면 원화로 환산해 비교). 잠근 카메라는 그대로 두고 나머지만 다시 배치함. 중요 구역은 세 배 무게로 계산함. 혼합은 비용 기준일 때 차이가 큼. 대수만 따지면 넓게 보는 비싼 카메라가 유리하기 때문임.'],
+  ['tip-ptz','회전 카메라 보완','PTZ가 돌면서 초마다 생기는 사각지대를 분석함. 회전 타이밍 맞추기: PTZ끼리 출발 시점과 회전 방향을 엇갈리게 맞춰 한 대가 다른 쪽을 볼 때 다른 대가 그 빈 방향을 보게 함. 고정 카메라 1대로 메우기: PTZ가 자주 놓치는 곳을 가장 많이 덮는 자리에 고정 카메라를 설치함.'],
+  ['tip-blind','사각지대','어떤 카메라에도 유효 거리 안에서 보이지 않는 곳. 큰 순서대로 번호와 면적을 붙이고, 누르면 그곳으로 이동함. 지금 이 순간: 이 순간 기준. 한 주기 전체: PTZ가 한 바퀴 도는 동안 한 번도 안 보이는 곳만 사각지대로 치고, 가끔만 보이는 곳은 주황으로 표시함.'],
+  ['tip-dori','식별 기준 (DORI)','IEC 62676-4의 선명도 단계. 1m에 들어가는 픽셀 수가 탐지 25, 관찰 62.5, 인식 125, 식별 250 이상이어야 함. 카메라별 유효 거리는 해상도와 화각으로 이 기준에 맞춰 계산되며, 기준을 높이면 거리가 짧아짐.'],
+  ['tip-color','카메라 색','각 카메라의 시야를 자기 색 빛으로 비추며, 여러 대가 겹치는 곳은 빛이 더해져 하얗게 됨. 카메라 색 통일·전부 랜덤·무지개 고르게·빛의 삼원색으로 한 번에 바꿈. 지금 적용 중인 버튼이 눌린 상태로 표시되고, 아래에 현재 방식과 카메라별 색이 나옴. 카메라 하나의 색을 직접 바꾸면 ‘개별 지정’이 됨.'],
+  ['tip-types','카메라 종류','화각·해상도는 제조사 데이터시트의 대표값임. 거리는 해상도와 화각으로 계산한 값이고, 파노라마 세로 화각은 해상도 비율로 어림함. 가격은 2026년 12월 미국 온라인 판매처에서 조사한 Uniview 동급 제품의 중간값이며 카메라 본체 가격만임(설치비·녹화기·케이블 제외). ‘가격 USD ▾’를 누르면 다른 화폐로 환산해 바꿀 수 있고, 숫자를 직접 고쳐 실제 견적을 넣을 수 있음. 놓기를 누른 뒤 바닥을 누르면 그 종류를 설치함.'],
+  ['tip-lw','윤곽선 두께','카메라 화면의 사람 윤곽선(청록·분홍)과 가리는 사물의 강조선(노랑) 두께를 1~6px로 정함. 카메라 화면 맨 아래의 슬라이더와 함께 바뀌며, 고른 값은 저장됨.'],
+  ['tip-rate','환율 기준','2026년 12월 22일 15:30 서울 외환시장 매매기준율: 1달러 1,339.30원, 100엔 828.49원, 1유로 1,430.77원, 1위안 199.52원. 파운드는 IMF 대표환율(1파운드 = 1.27925달러)로 계산한 약 1,713.27원. 실시간 아님. 화폐가 섞인 합계를 보여 줄 화폐와 모든 가격 일괄 환산을 이 창에서 정함.'],
+  ['tip-presets','예시 공간','편의점·사무실·지하 주차장·빈 공간을 불러옴. 예시 배치이므로 크기와 위치는 자유롭게 바꿔 쓰면 됨. 불러오기 전 상태는 실행 취소로 되돌릴 수 있음.'],
+  ['tip-room','공간 크기','방의 가로·세로(m). 바꾸면 벽 밖으로 나간 카메라·장애물은 안쪽으로 당겨짐.'],
+  ['tip-view','보기','빛으로 보기: 카메라를 조명처럼 켜서 가려진 곳을 그림자로 보여 줌. 감시 지도: 감시 높이 평면에 카메라 색(보임)과 빨간 빗금(사각)을 칠함. 카메라 시야 윤곽: 각 카메라가 보는 범위를 반투명 뿔로 그림. 사람 이름표: 사람 머리 위 이름표를 켜고 끔(카메라 화면과 함께 적용).'],
+  ['tip-edit','편집','실행 취소·다시 실행, 카메라 모두 지우기. 단축키: Delete 삭제, Q/E 카메라·사람 돌리기, Space 재생, Ctrl+Z 실행 취소, 오른쪽 드래그 화면 이동, 휠 확대. 카메라 화면에서는 ←/→로 카메라를 넘김.'],
+  ['tip-camview','카메라 화면','고른 카메라가 찍는 장면을 패널 옆 전체 영역에 꽉 채워 보여 줌. 색 조명 없이 실내등을 켠 밝기로 그림. ◀ ▶ 버튼, 화면 양옆의 ‹ › 버튼, 키보드 ←/→로 카메라를 넘김. 화면을 끌면 방향·기울기가 바뀌고 바리포컬·PTZ는 휠로 줌함. 사람 위치 표시: 사람을 윤곽선으로 표시하고, 사물에 가려진 부분은 분홍으로 채움. 이름표: 사람 이름표를 켜고 끔. 천장: 천장을 켜고 끔. 지도 겹치기: 감시 지도와 중요 구역을 겹쳐 봄. 거리 밖 어둡게: 식별 기준 거리 너머를 어둡게 표시함. 아래 가림 목록을 누르면 그 사물이 노란 윤곽선으로 표시되고 몇 초 뒤 사라짐. 사람 목록을 누르면 그 사람이 표시됨.']]];
+GL.unshift(GLTIP);
+$('#glList').innerHTML=GL.map(([g,items])=>(g?`<h4>${esc(g)}</h4>`:'')+items.map(([id,t,d])=>`<section data-g="${id}"><h3>${esc(t)}</h3><p>${esc(d)}</p></section>`).join('')).join('');
+function openGloss(id){$('#gloss').hidden=false;$('#glQ').value='';filterGloss('');$$('.gl section').forEach(x=>x.classList.remove('hit'));
+  if(id){const el=$(`.gl section[data-g="${id}"]`);if(el){el.classList.add('hit');el.scrollIntoView({block:'center'})}}else $('#glList').scrollTop=0;if(!narrow())$('#glQ').focus({preventScroll:true})}
+function closeGloss(){$('#gloss').hidden=true}
+function filterGloss(q){q=q.trim().toLowerCase();$$('.gl section').forEach(x=>x.hidden=!!q&&!x.textContent.toLowerCase().includes(q));$$('.gl h4').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName==='SECTION'){if(!n.hidden)any=true;n=n.nextElementSibling}h.hidden=!any})}
+$('#helpBtn').addEventListener('click',()=>openGloss());$('#glClose').addEventListener('click',closeGloss);
+$('#gloss').addEventListener('click',e=>{if(e.target.id==='gloss')closeGloss()});
+$('#gloss').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeGloss()}});
+$('#glQ').addEventListener('input',e=>filterGloss(e.target.value));
+document.addEventListener('click',e=>{const b=e.target.closest('.qm');if(b){e.preventDefault();openGloss(b.dataset.term)}});
+
+/* ============ start ============ */
+const saved=store.get('cctv-planner-v1',null);Object.assign(S.opt,store.get('cctv-opt',{}));Object.assign(S.view,store.get('cctv-view',{}));{const pr=store.get('cctv-price',null),nu=store.get('cctv-cost-usd',null),old=store.get('cctv-cost',null);if(pr&&pr.cost){Object.assign(S.cost,pr.cost);Object.assign(S.cur,pr.cur||{})}else if(nu)Object.assign(S.cost,nu);else if(old)TK.forEach(k=>{if(old[k]!=null&&Math.abs(old[k]-TYPES[k].oldCost)>1e-9)S.cost[k]=Math.round(old[k]/TYPES[k].oldCost*TYPES[k].cost)});const bc=store.get('cctv-basecur','KRW');if(CUR[bc])S.baseCur=bc;const cm=store.get('cctv-colormode',null);if(cm){S.colorMode=CMODE[cm.m]?cm.m:null;if(cm.u)S.uniColor=cm.u}}
+if(typeof S.opt.dori!=='number'||!DORI[S.opt.dori])S.opt.dori=1;if(S.opt.pool!=='mix'&&!TYPES[S.opt.pool])S.opt.pool='mix';if(!TYPES[S.opt.fill]||TYPES[S.opt.fill].ptz)S.opt.fill='turret';
+if(saved&&saved.room){Object.assign(S,saved);migrate();fixUid();colorN=S.cams.length}else PRESETS[0].make();
+setSheet(store.get('cctv-sheet','half')==='full'?'half':store.get('cctv-sheet','half'),false);resize();syncOpt();renderLib();changed();fitView();loop(performance.now());
+toast(AN.dyn.length?'▶를 누르면 PTZ가 돌며 사각지대가 바뀌는 것을 볼 수 있음.':'빨간 빗금이 사각지대임. ‘대수에 맞춰 최적화’를 눌러 볼 것.',4200);
+}
+}
+</script>
+</body>
+</html>
